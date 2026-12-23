@@ -38,10 +38,14 @@ cd backend
 npm ci
 ```
 
-Copy `.env.example` to `.env` inside `backend`, then set `OPENAI_API_KEY`. You can also set `OPENAI_MODEL`. Run `npm start` from `backend`, then open **Model connection** in Veil and select **Check connection**.
+Run `npm start` from `backend`. In Veil, open **Settings → AI Models** to enter a key and model ID for Gemini, OpenAI, Groq, Claude or another OpenAI-compatible endpoint. Test the connection, save it, then pick it in **Settings → Chats → Default AI Model**. Keys stay in this tab’s browser session unless you choose **Remember on this device**. Gemini, OpenAI, Groq and Claude use the local relay. A custom base URL is contacted directly by the browser and must allow Veil's origin through CORS.
+
+For a server-configured OpenAI connection, copy `.env.example` to `.env` inside `backend` and set `OPENAI_API_KEY` and optionally `OPENAI_MODEL`. Use **Model connection** in the composer's model menu to check it.
 
 The API listens on [http://127.0.0.1:4318](http://127.0.0.1:4318). Vite forwards `/api` there during development and preview. If you change the backend port, update the proxy target in `frontend/vite.config.ts`. A separate static deployment needs its web server to route `/api` to the backend.
 
 ## How masking works
 
-Veil reads text-based PDFs, TXT files, and Markdown in the browser. Original files, filenames, and placeholder mappings stay on the device. With a model connected, Veil sends the masked message and masked conversation history to the API. Review the preview before sending because detection can miss details. Chat data is held in memory for the session.
+Veil reads text-based PDFs, TXT files, and Markdown in the browser. Original files, filenames, and placeholder mappings stay on the device. With a model connected, Veil sends the masked message and masked conversation history to the API. Review the preview before sending because detection can miss details. Chats stay in memory by default. Enabling Chat History saves sent chats and restoration values in this browser.
+
+Set `VITE_FEEDBACK_URL` in the frontend environment before building to enable the Feedback tab.

@@ -1,29 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import {
-  ArrowUp,
-  Sparkles,
-  ContactRound,
-  Fingerprint,
-  Check,
-  ChevronDown,
-  Copy,
-  Eye,
-  Pencil,
-  FilePenLine,
-  Menu,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Paperclip,
-  Plus,
-  RotateCcw,
-  ScanLine,
-  Settings2,
-  SlidersHorizontal,
-  ShieldCheck,
-  Square,
-  X,
-} from "lucide-react"
+  ArrowUpIcon,
+  SparkleIcon,
+  IdentificationCardIcon,
+  FingerprintIcon,
+  CheckIcon,
+  CaretDownIcon,
+  FilesIcon,
+  PencilSimpleIcon,
+  FileTextIcon,
+  ListIcon,
+  ChatCircleIcon,
+  SidebarSimpleIcon,
+  PaperclipIcon,
+  PlusIcon,
+  ArrowCounterClockwiseIcon,
+  ScanIcon,
+  GearSixIcon,
+  FadersIcon,
+  ShieldCheckIcon,
+  StopIcon,
+  XIcon,
+} from "@phosphor-icons/react"
 import {
   canCorrect,
   mask,
@@ -39,27 +37,41 @@ import { DraftEditor } from "./chat/DraftEditor"
 import { ReplyActions } from "./chat/ReplyActions"
 import { demoReply } from "./chat/demoReply"
 import { streamChat } from "./chat/stream"
-import { AttachmentGuide } from "./attachments/AttachmentGuide"
+import { AttachmentDialog } from "./attachments/AttachmentDialog"
 import {
   attachmentTypes,
-  detectionNote,
-  maxDocumentLength,
   messageWithAttachment,
   readAttachment,
   type Attachment,
 } from "./attachments/attachment"
-import { useAttachmentGuide } from "./attachments/useAttachmentGuide"
+import { useAttachmentDialog } from "./attachments/useAttachmentDialog"
 import { useChatScroll } from "./chat/useChatScroll"
 import { RestoredReply } from "./chat/RestoredReply"
+import { TurnMasking, type MaskingTab } from "./chat/TurnMasking"
+import { themes, type Theme } from "./lib/theme"
+import { DialogLoadBoundary } from "./components/DialogLoadBoundary"
+import { ReplyProgress } from "./chat/ReplyProgress"
+import { readDevice, writeDevice } from "./lib/deviceStorage"
+import {
+  loadConnections,
+  saveConnections,
+  type Connection,
+  type ModelChoice,
+  type Provider,
+} from "./lib/modelConnections"
 import "./styles/workspace.css"
 import "./styles/conversation.css"
+import "./styles/themes.css"
 
 const mark = import.meta.env.BASE_URL + "veil-mark.svg"
+const SettingsDialog = lazy(() => import("./components/SettingsDialog"))
+const AttachmentReview = lazy(() => import("./attachments/AttachmentReview"))
 
 type Turn = {
   user: string
   attachment?: Attachment
   maskCount: number
+  maskTypes?: Record<string, number>
   answer: string
   demo: boolean
   model: string
@@ -83,20 +95,57 @@ const fresh = (): Conversation => ({
   vault: new Map(),
   privacy: { mode: "standard", manual: [], excluded: [] },
 })
+const historyKey = "veil.chat-history"
+const chatsKey = "veil.saved-chats"
+
+function savedChats() {
+  if (!readDevice<boolean>(historyKey, false)) return [fresh()]
+  const stored = readDevice<
+    (Omit<Conversation, "vault"> & { vault: [string, string][] })[]
+  >(chatsKey, [])
+  if (!Array.isArray(stored)) return [fresh()]
+  const chats = stored.flatMap((chat) => {
+    if (
+      typeof chat?.id !== "string" ||
+      !Array.isArray(chat.turns) ||
+      !Array.isArray(chat.vault) ||
+      !Array.isArray(chat.privacy?.manual) ||
+      !Array.isArray(chat.privacy?.excluded)
+    )
+      return []
+    const vault = new Map(
+      chat.vault.filter(
+        (pair) =>
+          Array.isArray(pair) && pair.every((item) => typeof item === "string")
+      )
+    )
+    const turns = chat.turns.map((turn): Turn =>
+      turn.state === "pending"
+        ? {
+            ...turn,
+            state: "stopped",
+            error: "Reply interrupted when this tab closed.",
+          }
+        : turn
+    )
+    return [{ ...fresh(), id: chat.id, vault, turns, privacy: chat.privacy }]
+  })
+  return chats.length ? chats : [fresh()]
+}
 const starters = [
   {
-    icon: FilePenLine,
+    icon: FileTextIcon,
     title: "Draft an email reminder",
     prompt: "Draft a short project review reminder for sam@example.test.",
   },
   {
-    icon: ContactRound,
+    icon: IdentificationCardIcon,
     title: "Format a phone number",
     prompt:
       "Format this sample contact for a sign-up sheet: Sam, +91 98765 43210.",
   },
   {
-    icon: Fingerprint,
+    icon: FingerprintIcon,
     title: "Review a PAN entry",
     prompt: "Draft a confirmation for the sample PAN ABCDE1234F.",
   },
@@ -134,7 +183,7 @@ function Intro({ close }: { close: () => void }) {
   }, [])
   return (
     <div className="intro-strip">
-      <ScanLine size={17} />
+      <ScanIcon />
       <div className="motion-sequence">
         <span>
           {
@@ -148,10 +197,11 @@ function Intro({ close }: { close: () => void }) {
       <div className="static-sequence">Email → [EMAIL_1] → original email</div>
       <button
         aria-label="Dismiss masking introduction"
+        title="Dismiss masking introduction"
         className="icon"
         onClick={close}
       >
-        <X size={15} />
+        <XIcon />
       </button>
     </div>
   )
@@ -164,10 +214,25 @@ function MaskedText({ text, vault }: { text: string; vault: Vault }) {
 }
 
 export default function App() {
-  const [chats, setChats] = useState<Conversation[]>(() => [fresh()])
+  const [chats, setChats] = useState<Conversation[]>(savedChats)
+  const [historyEnabled, setHistoryEnabled] = useState(
+    () => readDevice<boolean>(historyKey, false) === true
+  )
+  const [historyNotice, setHistoryNotice] = useState("")
+  const [connections, setConnections] = useState(loadConnections)
+  const [defaultModel, setDefaultModel] = useState<ModelChoice>(() =>
+    readDevice("veil.default-model", "server")
+  )
+  const [theme, setTheme] = useState<Theme>(() => {
+    const value = readDevice<Theme>("veil.theme", "Veil")
+    return themes.includes(value) ? value : "Veil"
+  })
   const [index, setIndex] = useState(0)
   const chat = chats[index]
-  const [preview, setPreview] = useState(false)
+  const [attachmentReviewChat, setAttachmentReviewChat] = useState<
+    string | null
+  >(null)
+  const attachmentReviewTrigger = useRef<HTMLButtonElement>(null)
   const [intro, setIntro] = useState(firstVisit)
   const [introRun, setIntroRun] = useState(0)
   const [nav, setNav] = useState(false)
@@ -175,11 +240,14 @@ export default function App() {
   const navigationToggle = useRef<HTMLButtonElement>(null)
   const sidebarToggle = useRef<HTMLButtonElement>(null)
   const [selectedMessage, setSelectedMessage] = useState<number | null>(null)
-  const [inspectedTurn, setInspectedTurn] = useState<number | null>(null)
+  const [inspectedTurn, setInspectedTurn] = useState<{
+    index: number
+    tab: MaskingTab
+    open: boolean
+  } | null>(null)
   const turnInspection = useRef<HTMLElement>(null)
   const privacyTrigger = useRef<HTMLButtonElement>(null)
   const composer = useRef<HTMLFormElement>(null)
-  const privacyMenu = useRef<HTMLDivElement>(null)
   const modelMenu = useRef<HTMLDivElement>(null)
   const [messageStatus, setMessageStatus] = useState("")
   const [provider, setProvider] = useState<{
@@ -190,52 +258,49 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const controller = useRef<AbortController | null>(null)
   const setup = useRef<HTMLDialogElement>(null)
+  const [settingsOpenRequest, setSettingsOpenRequest] = useState(0)
   const input = useRef<HTMLTextAreaElement>(null)
   const { viewport, latestMessage } = useChatScroll(chat.id, chat.turns.length)
   const [reading, setReading] = useState<string | null>(null)
-  const inspection = useRef<HTMLElement>(null)
-  const guide = useAttachmentGuide(importFile)
+  const draftPreview = useRef<HTMLElement>(null)
+  const draftPreviewTrigger = useRef<HTMLButtonElement>(null)
+  const guide = useAttachmentDialog(importFile)
   const readingHere = reading === chat.id
   const hasAttachment = Boolean(chat.attachment)
   const hasDraft = Boolean(chat.draft || hasAttachment)
   const canSend =
     !readingHere && Boolean(chat.draft.trim() || chat.attachment?.text.trim())
-  const showPreview = preview || hasAttachment
+  const hasTextDraft = Boolean(chat.draft.trim())
   const proposal = useMemo(() => {
     const message = mask(chat.draft, chat.vault, false, chat.privacy)
     const attached = chat.attachment?.text
       ? mask(chat.attachment.text, message.vault, true, chat.privacy)
       : null
+    const tags = new Set([...message.detected, ...(attached?.detected ?? [])])
+    const types: Record<string, number> = {}
+    for (const tag of tags) {
+      const type = placeholderKind(tag)
+      types[type] = (types[type] ?? 0) + 1
+    }
     return {
       message: message.masked,
       ranges: message.ranges,
       attachment: attached?.masked,
       vault: attached?.vault ?? message.vault,
       entries: new Map([...message.entries, ...(attached?.entries ?? [])]),
-      count: attached
-        ? new Set([...message.detected, ...attached.detected]).size
-        : message.count,
+      count: tags.size,
+      types,
     }
   }, [chat.draft, chat.attachment, chat.vault, chat.privacy])
   const latest = chat.turns.at(-1)
   const maskCount = [...proposal.vault.keys()].filter(
     (tag) => placeholderKind(tag) !== "TEXT"
   ).length
-  const draftPayload = messageWithAttachment(
-    proposal.message,
-    proposal.attachment
-  )
   const inspectedMessages = chat.turns.map((turn, i) => ({
     label: "Message " + (i + 1),
     content: messageWithAttachment(turn.user, turn.attachment?.text),
     demo: turn.demo,
   }))
-  if (draftPayload.trim())
-    inspectedMessages.push({
-      label: "Draft preview",
-      content: draftPayload,
-      demo: false,
-    })
   const visibleChats = chats
     .map((item, i) => ({ item, i }))
     .filter(
@@ -245,7 +310,73 @@ export default function App() {
         item.attachment ||
         item.id === reading
     )
-  const label = provider?.ready ? provider.model : "Local demo"
+  const configuredConnection =
+    defaultModel === "server" || defaultModel === "demo"
+      ? undefined
+      : connections[defaultModel]
+  const activeModel: ModelChoice =
+    defaultModel === "server" || defaultModel === "demo" || configuredConnection
+      ? defaultModel
+      : "demo"
+  const liveModel = Boolean(
+    configuredConnection || (activeModel === "server" && provider?.ready)
+  )
+  const label =
+    configuredConnection?.model ??
+    (activeModel === "server" && provider?.ready
+      ? provider.model
+      : "Local demo")
+
+  useEffect(() => {
+    if (!historyEnabled) return
+    const stored = chats
+      .filter((item) => item.turns.length)
+      .map(({ id, turns, vault, privacy }) => ({
+        id,
+        turns,
+        vault: [...vault],
+        privacy,
+      }))
+    if (!writeDevice(chatsKey, stored.length ? stored : undefined)) {
+      const timeout = window.setTimeout(
+        () => setHistoryNotice("Browser storage could not save chat history."),
+        0
+      )
+      return () => window.clearTimeout(timeout)
+    }
+  }, [chats, historyEnabled])
+
+  function changeHistory(value: boolean) {
+    const persisted = writeDevice(historyKey, value ? true : undefined)
+    const cleared = value || writeDevice(chatsKey, undefined)
+    setHistoryEnabled(value && persisted)
+    setHistoryNotice(
+      persisted && cleared
+        ? ""
+        : "Browser storage is unavailable. The change may not persist."
+    )
+  }
+
+  function changeDefaultModel(value: ModelChoice) {
+    setDefaultModel(value)
+    writeDevice("veil.default-model", value)
+  }
+
+  function changeConnection(id: Provider, connection?: Connection) {
+    const next = { ...connections }
+    if (connection) next[id] = connection
+    else {
+      delete next[id]
+      if (defaultModel === id) changeDefaultModel("demo")
+    }
+    setConnections(next)
+    return saveConnections(next)
+  }
+
+  function changeTheme(value: Theme) {
+    setTheme(value)
+    writeDevice("veil.theme", value)
+  }
   function checkProvider(signal?: AbortSignal) {
     return fetch("/api/status", { signal })
       .then(async (response) => {
@@ -289,6 +420,7 @@ export default function App() {
     try {
       const attachment = await readAttachment(file)
       update(id, (c) => ({ ...c, attachment }))
+      setAttachmentReviewChat((open) => open ?? id)
       setIntro(false)
     } catch (error) {
       update(id, (c) => ({
@@ -307,9 +439,30 @@ export default function App() {
       c.attachment ? { ...c, attachment: { ...c.attachment, text } } : c
     )
   }
-  function togglePreview() {
-    if (hasAttachment) inspection.current?.focus()
-    else setPreview(!preview)
+  function openAttachmentReview() {
+    if (!readingHere) setAttachmentReviewChat(chat.id)
+  }
+  function dismissAttachmentReview() {
+    setAttachmentReviewChat(null)
+    requestAnimationFrame(() =>
+      attachmentReviewTrigger.current?.focus({ preventScroll: true })
+    )
+  }
+  function submitDraft() {
+    if (hasAttachment) openAttachmentReview()
+    else void send()
+  }
+  function openPreviewFromPrivacy() {
+    if (hasAttachment) {
+      openAttachmentReview()
+      return
+    }
+    if (hasTextDraft) {
+      const source = draftPreviewTrigger.current ?? privacyTrigger.current
+      draftPreview.current?.showPopover({ source: source ?? undefined })
+    } else if (latest?.answer) {
+      inspectTurn(chat.turns.length - 1, "reply")
+    }
   }
   function closeNavigation() {
     setNav(false)
@@ -326,15 +479,15 @@ export default function App() {
   }
   function chooseStarter(prompt: string) {
     draft(prompt)
-    setPreview(true)
     setIntro(false)
     input.current?.focus()
   }
   function select(i: number) {
     setIndex(i)
+    setAttachmentReviewChat(null)
     setMessageStatus("")
     setNav(false)
-    setPreview(false)
+    draftPreview.current?.hidePopover()
     setIntro(false)
     setSelectedMessage(null)
     setInspectedTurn(null)
@@ -357,9 +510,17 @@ export default function App() {
     }
     input.current?.focus()
   }
-  async function send() {
-    if (controller.current || guide.dialog.current?.open || !canSend) return
-    const live = Boolean(provider?.ready)
+  async function send(fromReview = false) {
+    if (
+      controller.current ||
+      guide.request ||
+      (hasAttachment && !fromReview) ||
+      !canSend
+    )
+      return
+    setAttachmentReviewChat(null)
+    draftPreview.current?.hidePopover()
+    const live = liveModel
     setSelectedMessage(null)
     setInspectedTurn(null)
     const abort = new AbortController()
@@ -385,6 +546,7 @@ export default function App() {
           : undefined,
       answer: "",
       maskCount: proposal.count,
+      maskTypes: proposal.types,
       demo: !live,
       model: live ? label : "Local demo",
       state: "pending",
@@ -411,7 +573,12 @@ export default function App() {
         ? await streamChat(
             [...history, { role: "user", content: payload }],
             abort.signal,
-            (answer) => revise({ answer })
+            (answer) => revise({ answer }),
+            configuredConnection &&
+              activeModel !== "server" &&
+              activeModel !== "demo"
+              ? { provider: activeModel, connection: configuredConnection }
+              : undefined
           )
         : await demoReply(payload, abort.signal)
       revise({ answer, state: "complete" })
@@ -457,9 +624,16 @@ export default function App() {
       setMessageStatus("Clipboard unavailable. Select the message to copy it.")
     }
   }
-  function inspectTurn(index: number) {
-    setInspectedTurn(index)
+  function inspectTurn(index: number, tab: MaskingTab = "message") {
+    setInspectedTurn({ index, tab, open: true })
     requestAnimationFrame(() => turnInspection.current?.focus())
+  }
+  function openSettings() {
+    if (nav) {
+      setNav(false)
+      navigationToggle.current?.focus()
+    }
+    setSettingsOpenRequest((request) => request + 1)
   }
   function changePrivacy(change: Partial<MaskSettings>) {
     update(chat.id, (c) => ({ ...c, privacy: { ...c.privacy, ...change } }))
@@ -492,7 +666,14 @@ export default function App() {
     update(chat.id, () => fresh())
     setSelectedMessage(null)
     setInspectedTurn(null)
-    setPreview(false)
+    draftPreview.current?.hidePopover()
+    setAttachmentReviewChat(null)
+  }
+  function clearAllChats() {
+    if (busy || reading) return
+    writeDevice(chatsKey, undefined)
+    setChats([fresh()])
+    select(0)
   }
   const guideLink = (
     <button
@@ -500,13 +681,14 @@ export default function App() {
       className="attachment-link"
       aria-haspopup="dialog"
       disabled={busy}
-      onClick={() => guide.open({ kind: "reference" })}
+      onClick={guide.showExamples}
     >
       What gets masked?
     </button>
   )
   return (
     <div
+      data-theme={theme.toLowerCase()}
       className={
         "app-shell" +
         (collapsed ? " sidebar-collapsed" : "") +
@@ -516,12 +698,12 @@ export default function App() {
         if (!event.dataTransfer.types.includes("Files")) return
         event.preventDefault()
         event.dataTransfer.dropEffect =
-          busy || reading || guide.dialog.current?.open ? "none" : "copy"
+          busy || reading || guide.request ? "none" : "copy"
       }}
       onDrop={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return
         event.preventDefault()
-        if (busy || reading || guide.dialog.current?.open) return
+        if (busy || reading || guide.request) return
         if (event.dataTransfer.files.length !== 1) {
           update(chat.id, (c) => ({
             ...c,
@@ -532,7 +714,7 @@ export default function App() {
         const file = event.dataTransfer.files[0]
         if (file) {
           input.current?.focus()
-          guide.open({ kind: "drop", file })
+          guide.reviewFile(file)
         }
       }}
       onKeyDown={(event) => {
@@ -557,23 +739,25 @@ export default function App() {
             ref={sidebarToggle}
             className="desktop-collapse icon"
             aria-label="Collapse sidebar"
+            title="Collapse sidebar"
             aria-controls="chat-navigation"
             aria-expanded={!collapsed}
             onClick={toggleSidebar}
           >
-            <PanelLeftClose size={17} />
+            <SidebarSimpleIcon />
           </button>
           <button
             className="mobile icon"
             aria-label="Close navigation"
+            title="Close navigation"
             onClick={closeNavigation}
           >
-            <PanelLeftClose size={18} />
+            <SidebarSimpleIcon />
           </button>
         </div>
         <button className="start" disabled={busy} onClick={newChat}>
           <span className="start-icon">
-            <Plus size={17} />
+            <PlusIcon />
           </span>
           New chat
         </button>
@@ -587,7 +771,7 @@ export default function App() {
               disabled={busy && i !== index}
               onClick={() => select(i)}
             >
-              <MessageSquare size={15} />
+              <ChatCircleIcon />
               <span>{item.turns.length ? title(item) : "Unsent draft"}</span>
             </button>
           ))}
@@ -600,17 +784,12 @@ export default function App() {
               setNav(false)
             }}
           >
-            <ScanLine size={16} />
+            <ScanIcon />
             <span title="How masking works">How masking works</span>
           </button>
-          <button
-            onClick={() => {
-              setNav(false)
-              setup.current?.showModal()
-            }}
-          >
-            <Settings2 size={16} />
-            <span title="Model connection">Model connection</span>
+          <button onClick={openSettings} aria-haspopup="dialog">
+            <GearSixIcon />
+            <span>Settings</span>
           </button>
         </div>
       </aside>
@@ -620,6 +799,7 @@ export default function App() {
             ref={navigationToggle}
             className="open-nav icon"
             aria-label="Open navigation"
+            title="Open navigation"
             aria-controls="chat-navigation"
             aria-expanded={nav}
             onClick={() => {
@@ -634,10 +814,10 @@ export default function App() {
             }}
           >
             <span className="mobile">
-              <Menu size={19} />
+              <ListIcon />
             </span>
             <span className="desktop-collapse">
-              <PanelLeftOpen size={18} />
+              <SidebarSimpleIcon />
             </span>
           </button>
           <span className="top-label">
@@ -645,10 +825,12 @@ export default function App() {
           </span>
           <button
             className="mobile icon mobile-settings"
-            aria-label="Open model settings"
-            onClick={() => setup.current?.showModal()}
+            aria-label="Open settings"
+            title="Open settings"
+            aria-haspopup="dialog"
+            onClick={openSettings}
           >
-            <Settings2 size={17} />
+            <GearSixIcon />
           </button>
           <button
             type="button"
@@ -656,7 +838,7 @@ export default function App() {
             className="privacy-opening"
             popoverTarget="veil-chat-privacy"
           >
-            <ShieldCheck size={16} /> <span>Privacy</span>
+            <ShieldCheckIcon /> <span>Privacy</span>
             {maskCount > 0 && (
               <span
                 className="privacy-count"
@@ -685,7 +867,7 @@ export default function App() {
                 <header className="thread-heading">
                   <h1>{title(chat)}</h1>
                   <p>
-                    <ShieldCheck size={15} /> Masking runs on your device
+                    <ShieldCheckIcon /> Masking runs on your device
                   </p>
                 </header>
                 <div role="log" aria-label="Conversation">
@@ -698,7 +880,7 @@ export default function App() {
                       <div className="user-msg">
                         {t.attachment && (
                           <span className="sent-attachment">
-                            <Paperclip size={14} /> {t.attachment.name}
+                            <PaperclipIcon /> {t.attachment.name}
                           </span>
                         )}
                         {restore(t.user, chat.vault)}
@@ -716,7 +898,7 @@ export default function App() {
                           disabled={!t.user.trim()}
                           onClick={() => void copyMessage(t)}
                         >
-                          <Copy size={16} />
+                          <FilesIcon />
                         </button>
                         <button
                           type="button"
@@ -726,59 +908,64 @@ export default function App() {
                           disabled={busy || readingHere}
                           onClick={() => editTurn(t)}
                         >
-                          <Pencil size={16} />
+                          <PencilSimpleIcon />
                         </button>
                       </div>
-                      {t.maskCount > 0 && (
+                      {(t.maskCount > 0 ||
+                        (inspectedTurn?.index === i && inspectedTurn.open)) && (
                         <div className="sent-mask-summary">
-                          <span>
-                            {t.maskCount}{" "}
-                            {t.maskCount === 1 ? "detail" : "details"} hidden
-                          </span>
-                          <span aria-hidden="true">·</span>
+                          {t.maskCount > 0 && (
+                            <>
+                              <span>
+                                {t.maskCount}{" "}
+                                {t.maskCount === 1 ? "detail" : "details"}{" "}
+                                hidden
+                              </span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
                           <button
                             type="button"
-                            aria-expanded={inspectedTurn === i}
+                            aria-expanded={
+                              inspectedTurn?.index === i && inspectedTurn.open
+                            }
                             aria-controls={
-                              inspectedTurn === i
+                              inspectedTurn?.index === i
                                 ? "veil-sent-preview-" + i
                                 : undefined
                             }
                             onClick={() =>
-                              setInspectedTurn(inspectedTurn === i ? null : i)
+                              setInspectedTurn(
+                                inspectedTurn?.index === i
+                                  ? {
+                                      ...inspectedTurn,
+                                      open: !inspectedTurn.open,
+                                      tab: inspectedTurn.open
+                                        ? inspectedTurn.tab
+                                        : "message",
+                                    }
+                                  : { index: i, tab: "message", open: true }
+                              )
                             }
                           >
-                            {inspectedTurn === i ? "Hide" : "View"}
+                            {inspectedTurn?.index === i && inspectedTurn.open
+                              ? "Hide masking"
+                              : "View masking"}
+                            <CaretDownIcon aria-hidden="true" />
                           </button>
                         </div>
                       )}
-                      {inspectedTurn === i && (
-                        <section
-                          className="inspection turn-inspection"
+                      {inspectedTurn?.index === i && (
+                        <TurnMasking
                           id={"veil-sent-preview-" + i}
-                          ref={turnInspection}
-                          tabIndex={-1}
-                          aria-label="Masked sent message"
-                        >
-                          <div className="turn-inspection-heading">
-                            <strong>What the AI received</strong>
-                            {!t.maskCount && (
-                              <button
-                                type="button"
-                                className="icon"
-                                aria-label="Close masked message"
-                                onClick={() => setInspectedTurn(null)}
-                              >
-                                <X size={15} />
-                              </button>
-                            )}
-                          </div>
-                          {t.demo && (
-                            <small>
-                              Local demo · no message was sent to the AI
-                            </small>
-                          )}
-                          <p>
+                          panel={turnInspection}
+                          tab={inspectedTurn.tab}
+                          open={inspectedTurn.open}
+                          onTab={(tab) =>
+                            setInspectedTurn({ index: i, tab, open: true })
+                          }
+                          demo={t.demo}
+                          message={
                             <MaskedText
                               text={messageWithAttachment(
                                 t.user,
@@ -786,14 +973,39 @@ export default function App() {
                               )}
                               vault={chat.vault}
                             />
-                          </p>
-                        </section>
+                          }
+                          reply={
+                            t.answer ? (
+                              <MaskedText text={t.answer} vault={chat.vault} />
+                            ) : t.state === "pending" ? (
+                              "Waiting for a reply…"
+                            ) : (
+                              "No reply available."
+                            )
+                          }
+                        />
                       )}
                       <div className="assistant-response">
                         <div className="speaker">
-                          <Sparkles size={16} aria-hidden="true" />
+                          <SparkleIcon aria-hidden="true" />
                           <span className="response-model">{t.model}</span>
                         </div>
+                        <ReplyProgress
+                          count={t.maskCount}
+                          types={t.maskTypes ?? {}}
+                          hasText={Boolean(t.answer)}
+                          restored={
+                            Boolean(t.answer) &&
+                            replyParts(
+                              t.answer,
+                              chat.vault,
+                              t.state === "pending"
+                            ).some((part) => part.tag)
+                          }
+                          demo={t.demo}
+                          state={t.state}
+                          error={t.error}
+                        />
                         <p className="answer">
                           {t.answer ? (
                             <RestoredReply
@@ -801,13 +1013,10 @@ export default function App() {
                               vault={chat.vault}
                               streaming={t.state === "pending"}
                             />
-                          ) : t.state === "pending" ? (
-                            "Thinking…"
                           ) : null}
                         </p>
                         {t.error && (
                           <div className="error">
-                            {t.error}{" "}
                             <button
                               onClick={() => editTurn(t)}
                               disabled={busy || readingHere}
@@ -848,7 +1057,7 @@ export default function App() {
               ref={composer}
               onSubmit={(e) => {
                 e.preventDefault()
-                void send()
+                submitDraft()
               }}
             >
               <DraftEditor
@@ -858,23 +1067,37 @@ export default function App() {
                 ranges={proposal.ranges}
                 placeholder={latest ? "Reply…" : "Write a message…"}
                 onChange={draft}
-                onSend={() => void send()}
+                onSend={submitDraft}
               />
               {chat.attachment && (
                 <div className="attachment-chip">
-                  <Paperclip size={15} />
-                  <span title={chat.attachment.name}>
+                  <PaperclipIcon />
+                  <span
+                    className="attachment-chip-name"
+                    title={chat.attachment.name}
+                  >
                     {chat.attachment.name}
                   </span>
+                  <button
+                    ref={attachmentReviewTrigger}
+                    type="button"
+                    className="attachment-review-trigger"
+                    aria-haspopup="dialog"
+                    disabled={readingHere}
+                    onClick={openAttachmentReview}
+                  >
+                    {proposal.count} masked · Review
+                  </button>
                   <button
                     type="button"
                     className="icon"
                     aria-label="Remove attachment"
+                    title="Remove attachment"
                     onClick={() =>
                       update(chat.id, (c) => ({ ...c, attachment: undefined }))
                     }
                   >
-                    <X size={15} />
+                    <XIcon />
                   </button>
                 </div>
               )}
@@ -890,35 +1113,42 @@ export default function App() {
                     aria-haspopup="dialog"
                     title="Attach a file"
                     disabled={busy || Boolean(reading)}
-                    onClick={() => guide.open({ kind: "picker" })}
+                    onClick={guide.chooseFile}
                   >
-                    <Paperclip size={18} />
+                    <PaperclipIcon />
                   </button>
-                  <button
-                    type="button"
-                    className="inspect-btn"
-                    aria-label="Privacy options"
-                    popoverTarget="veil-privacy-menu"
-                  >
-                    <SlidersHorizontal size={16} />
-                    <span>Privacy</span>
-                  </button>
-
                   <span className="toolbar-guide-link">{guideLink}</span>
-                  {proposal.count > 0 && (
+                  {!hasAttachment && proposal.count > 0 && (
                     <button
+                      ref={draftPreviewTrigger}
                       type="button"
                       className="mask-count"
-                      aria-label={proposal.count + " masked"}
-                      aria-controls="masking-inspection"
-                      aria-expanded={showPreview}
-                      onClick={togglePreview}
+                      aria-label={proposal.count + " masked · Preview"}
+                      popoverTarget="veil-draft-preview"
                     >
                       <span aria-hidden="true">
                         {proposal.count}
                         <span className="mask-count-label"> masked</span>
+                        {" · Preview"}
                       </span>
                     </button>
+                  )}
+                  {!hasAttachment && hasTextDraft && (
+                    <section
+                      id="veil-draft-preview"
+                      className="command-popover draft-mask-preview"
+                      popover="auto"
+                      ref={draftPreview}
+                      aria-label="Masked draft"
+                    >
+                      <strong>What the AI would see</strong>
+                      <p className="masked-preview-text" tabIndex={0}>
+                        <MaskedText
+                          text={proposal.message}
+                          vault={proposal.vault}
+                        />
+                      </p>
+                    </section>
                   )}
                 </div>
                 <div className="model-actions">
@@ -927,68 +1157,36 @@ export default function App() {
                     className="model"
                     popoverTarget="veil-model-menu"
                   >
-                    <i className={provider?.ready ? "online" : ""} />
+                    <i className={liveModel ? "online" : ""} />
                     <span className="model-label">{label}</span>
-                    <ChevronDown size={12} />
+                    <CaretDownIcon />
                   </button>
                   {busy ? (
                     <button
                       className="submit"
                       type="button"
                       aria-label="Stop response"
+                      title="Stop response"
                       onClick={() => controller.current?.abort()}
                     >
-                      <Square size={14} />
+                      <StopIcon />
                     </button>
                   ) : (
                     <button
                       className="submit"
                       disabled={!canSend}
-                      aria-label="Send message"
+                      aria-label={
+                        hasAttachment ? "Review before sending" : "Send message"
+                      }
+                      title={
+                        hasAttachment ? "Review before sending" : "Send message"
+                      }
+                      aria-haspopup={hasAttachment ? "dialog" : undefined}
                     >
-                      <ArrowUp size={19} />
+                      {hasAttachment ? <FileTextIcon /> : <ArrowUpIcon />}
                     </button>
                   )}
                 </div>
-              </div>
-              <div
-                className="command-popover privacy-command"
-                id="veil-privacy-menu"
-                popover="auto"
-                ref={privacyMenu}
-                aria-label="Privacy options"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    privacyMenu.current?.hidePopover()
-                    togglePreview()
-                  }}
-                >
-                  <Eye size={16} />
-                  <span>
-                    <strong>
-                      {showPreview && !hasAttachment
-                        ? "Hide masking preview"
-                        : "Preview masked message"}
-                    </strong>
-                    <small>See what the AI receives</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    privacyMenu.current?.hidePopover()
-                    setIntro(true)
-                    setIntroRun((run) => run + 1)
-                  }}
-                >
-                  <ScanLine size={16} />
-                  <span>
-                    <strong>How masking works</strong>
-                    <small>Replay the masking example</small>
-                  </span>
-                </button>
               </div>
               <div
                 className="command-popover model-command"
@@ -998,13 +1196,15 @@ export default function App() {
                 aria-label="Model options"
               >
                 <div className="command-state">
-                  <Check size={16} />
+                  <CheckIcon />
                   <span>
                     <strong>{label}</strong>
                     <small>
-                      {provider?.ready
-                        ? "Connected model"
-                        : "Replies run locally in demo mode"}
+                      {configuredConnection
+                        ? "API key configured in Settings"
+                        : liveModel
+                          ? "Server model connected"
+                          : "Replies run locally in demo mode"}
                     </small>
                   </span>
                 </div>
@@ -1015,7 +1215,7 @@ export default function App() {
                     setup.current?.showModal()
                   }}
                 >
-                  <Settings2 size={16} />
+                  <FadersIcon />
                   <span>
                     <strong>Model connection</strong>
                     <small>Manage your model setup</small>
@@ -1030,13 +1230,16 @@ export default function App() {
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0]
                   event.currentTarget.value = ""
-                  if (file) void importFile(file)
+                  if (file) guide.reviewFile(file)
                 }}
               />
             </form>
             {latest ? (
               <p className="chat-session-note">
-                Masking runs on your device. Chats are kept for this session.
+                Masking runs on your device.{" "}
+                {historyEnabled
+                  ? "Chats are saved on this device."
+                  : "Chats are kept for this session."}
               </p>
             ) : (
               <div className="under-composer">
@@ -1044,80 +1247,21 @@ export default function App() {
                   <Intro key={introRun} close={() => setIntro(false)} />
                 ) : (
                   <p className="device-note">
-                    <ShieldCheck size={15} /> Masking runs on your device
+                    <ShieldCheckIcon /> Masking runs on your device
                   </p>
                 )}
                 <span className="support-guide-link">{guideLink}</span>
               </div>
             )}
-            <div className="attachment-help">
-              <span role="status">
-                {readingHere
-                  ? "Reading file on this device…"
-                  : hasAttachment
-                    ? "Document ready to review"
-                    : ""}
-              </span>
-            </div>
+            <p className="attachment-help" role="status">
+              {readingHere ? "Reading file on this device…" : ""}
+            </p>
             {chat.attachmentError && (
               <p className="attachment-error" role="alert">
                 {chat.attachmentError}
               </p>
             )}
-            {chat.attachment && (
-              <details key={chat.attachment.name} className="attachment-editor">
-                <summary>Edit extracted text</summary>
-                <textarea
-                  aria-label="Extracted document text"
-                  spellCheck={false}
-                  maxLength={maxDocumentLength}
-                  value={chat.attachment.text}
-                  onChange={(event) => changeAttachment(event.target.value)}
-                />
-              </details>
-            )}
-            {showPreview && (
-              <section
-                className="inspection"
-                ref={inspection}
-                tabIndex={0}
-                id="masking-inspection"
-                aria-label="Masking preview"
-              >
-                <strong>What the AI sees</strong>
-                {hasAttachment && (
-                  <div className="attachment-review-note">{detectionNote}</div>
-                )}
-                <p>
-                  <MaskedText
-                    text={
-                      hasDraft
-                        ? messageWithAttachment(
-                            proposal.message,
-                            proposal.attachment
-                          ) ||
-                          "Add document text or write a message to preview it."
-                        : latest
-                          ? messageWithAttachment(
-                              latest.user,
-                              latest.attachment?.text
-                            )
-                          : "Type a message to preview its masked text."
-                    }
-                    vault={hasDraft ? proposal.vault : chat.vault}
-                  />
-                </p>
-                {!hasDraft && latest?.answer && (
-                  <>
-                    <strong>Masked reply</strong>
-                    <p>
-                      <MaskedText text={latest.answer} vault={chat.vault} />
-                    </p>
-                  </>
-                )}
-              </section>
-            )}
-            {!latest && (
+            {!latest && !hasAttachment && (
               <div className="suggestions" aria-label="Example prompts">
                 {starters.map(({ icon: Icon, title, prompt }) => (
                   <button
@@ -1125,7 +1269,7 @@ export default function App() {
                     className="sample-btn"
                     onClick={() => chooseStarter(prompt)}
                   >
-                    <Icon size={17} aria-hidden="true" />
+                    <Icon aria-hidden="true" />
                     <span>{title}</span>
                   </button>
                 ))}
@@ -1135,7 +1279,9 @@ export default function App() {
         </div>
         {!latest && (
           <footer className="note">
-            Conversations are kept for this session
+            {historyEnabled
+              ? "Conversations are saved on this device"
+              : "Conversations are kept for this session"}
           </footer>
         )}
       </main>
@@ -1151,6 +1297,16 @@ export default function App() {
         vault={proposal.vault}
         draftValues={proposal.entries}
         messages={inspectedMessages}
+        previewLabel={
+          hasAttachment
+            ? "Review attachment"
+            : hasTextDraft
+              ? "Preview masked draft"
+              : latest?.answer
+                ? "Preview masked reply"
+                : undefined
+        }
+        onPreview={openPreviewFromPrivacy}
         selected={selectedMessage}
         onSelect={setSelectedMessage}
         onMask={addManualMask}
@@ -1175,11 +1331,84 @@ export default function App() {
           )
         }
       />
-      <AttachmentGuide
-        dialog={guide.dialog}
-        dismiss={guide.dismiss}
-        proceed={guide.proceed}
-      />
+      {guide.request && (
+        <AttachmentDialog
+          request={guide.request}
+          dismiss={guide.dismiss}
+          approve={guide.approve}
+        />
+      )}
+      {!guide.request &&
+        attachmentReviewChat === chat.id &&
+        chat.attachment && (
+          <DialogLoadBoundary
+            label="Document review"
+            onDismiss={dismissAttachmentReview}
+          >
+            <Suspense
+              fallback={
+                <span role="status" className="sr-only">
+                  Opening document review…
+                </span>
+              }
+            >
+              <AttachmentReview
+                attachment={chat.attachment}
+                masked={
+                  <MaskedText
+                    text={
+                      messageWithAttachment(
+                        proposal.message,
+                        proposal.attachment
+                      ) || "Add document text or write a message to preview it."
+                    }
+                    vault={proposal.vault}
+                  />
+                }
+                original={messageWithAttachment(
+                  chat.draft,
+                  chat.attachment.text
+                )}
+                sendDisabled={busy || !canSend}
+                onEdit={changeAttachment}
+                onDismiss={dismissAttachmentReview}
+                onSend={() => void send(true)}
+              />
+            </Suspense>
+          </DialogLoadBoundary>
+        )}
+      {settingsOpenRequest > 0 && (
+        <DialogLoadBoundary
+          label="Settings"
+          onDismiss={() => setSettingsOpenRequest(0)}
+        >
+          <Suspense
+            fallback={
+              <span role="status" className="sr-only">
+                Opening Settings…
+              </span>
+            }
+          >
+            <SettingsDialog
+              openRequest={settingsOpenRequest}
+              controls={{
+                history: historyEnabled,
+                onHistory: changeHistory,
+                historyNotice,
+                canClear: !busy && !reading && visibleChats.length > 0,
+                onClear: clearAllChats,
+                model: activeModel,
+                onModel: changeDefaultModel,
+                serverModel: provider?.ready ? provider.model : undefined,
+                connections,
+                onConnection: changeConnection,
+                theme,
+                onTheme: changeTheme,
+              }}
+            />
+          </Suspense>
+        </DialogLoadBoundary>
+      )}
       <dialog
         className="model-dialog"
         ref={setup}
@@ -1188,19 +1417,20 @@ export default function App() {
         }}
       >
         <div className="dialog-top">
-          <Settings2 size={19} />
+          <GearSixIcon />
           <button
             className="icon"
             aria-label="Close settings"
+            title="Close settings"
             onClick={() => setup.current?.close()}
           >
-            <X size={18} />
+            <XIcon />
           </button>
         </div>
         <h2>Model connection</h2>
         {provider?.ready ? (
           <p>
-            <Check size={15} /> Server key configured for{" "}
+            <CheckIcon /> Server key configured for{" "}
             <code>{provider.model}</code>.
           </p>
         ) : (
@@ -1223,7 +1453,7 @@ export default function App() {
           </>
         )}
         <button className="check" onClick={() => void checkProvider()}>
-          <RotateCcw size={14} />
+          <ArrowCounterClockwiseIcon />
           Check connection
         </button>
       </dialog>

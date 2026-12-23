@@ -9,6 +9,131 @@
   box-shadow: 0 24px 80px #0009;
 }
 
+.app-shell dialog.attachment-approval {
+  width: min(412px, calc(100% - 32px));
+  border-color: var(--accent-line);
+  border-radius: 22px;
+  box-shadow: 0 24px 64px #0009;
+}
+
+.app-shell dialog.attachment-approval:has(.approval-examples[open]) {
+  width: min(562px, calc(100% - 28px));
+}
+
+.attachment-approval .agent-gate {
+  --ag-raised: var(--composer);
+  --ag-muted: var(--sub);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 30px);
+  padding: 10px;
+  box-shadow: none;
+}
+
+.attachment-approval .agent-gate__header {
+  padding-inline: 8px;
+}
+
+.attachment-approval .guide-close {
+  align-self: flex-start;
+  border-color: transparent;
+}
+
+.attachment-approval .agent-gate__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.attachment-approval-file {
+  display: block;
+  overflow: hidden;
+  margin-block: 3px 5px;
+  color: var(--mint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-approval .agent-gate__actions {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+  padding-block-start: 10px;
+}
+
+.app-shell .attachment-approval .agent-gate__allow {
+  background: var(--mint);
+  color: var(--on-accent, #163021);
+}
+
+.app-shell .attachment-approval .agent-gate__tap {
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.approval-content {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding-inline: 8px;
+}
+
+.approval-examples {
+  border-block: 1px solid var(--line);
+}
+
+.approval-examples summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  list-style: none;
+  cursor: pointer;
+}
+
+.approval-examples summary::-webkit-details-marker {
+  display: none;
+}
+
+.approval-examples summary:focus-visible,
+.guide-preference input:focus-visible {
+  outline-offset: -2px;
+}
+
+.approval-examples summary svg {
+  color: var(--mint);
+}
+
+.approval-examples[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.app-shell .attachment-approval .guide-sample {
+  height: clamp(92px, 15dvh, 132px);
+}
+
+.attachment-approval .guide-expanded img {
+  height: min(41dvh, 338px);
+}
+
+.guide-preference {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.guide-preference input {
+  margin: 0;
+  accent-color: var(--mint);
+}
+
 .guide-panel {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -37,10 +162,9 @@
 
 .guide-close {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--line);
-  border-radius: 12px;
 }
 
 .guide-content {
@@ -68,7 +192,7 @@
   min-width: 0;
   height: clamp(125px, 22dvh, 174px);
   padding: 9px;
-  background: #121914;
+  background: var(--theme-layer, #121914);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
@@ -119,20 +243,20 @@
 
 .guide-footer {
   border-top: 1px solid var(--line);
-  background: #1b241d;
+  background: var(--theme-subtle, #1b241d);
 }
 
-.guide-footer p {
+.guide-note {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  color: #cad7cd;
+  color: var(--theme-accent, #cad7cd);
   font-size: 13px;
   line-height: 1.45;
   margin: 0 0 14px;
 }
 
-.guide-footer p svg {
+.guide-note svg {
   margin-top: 1px;
   color: var(--mint);
 }
@@ -152,14 +276,14 @@
   font-weight: 580;
 }
 
-.guide-secondary {
-  color: var(--sub);
-  border: 1px solid var(--line);
+.approval-content .guide-note {
+  margin: 10px 0 0;
+  font-size: 12px;
 }
 
 .guide-continue {
   background: var(--mint);
-  color: #163021;
+  color: var(--on-accent, #163021);
 }
 
 .toolbar .privacy-actions {
@@ -170,11 +294,6 @@
 
 .toolbar .model-actions {
   flex: none;
-}
-
-.app-shell .attach-button {
-  min-width: 32px;
-  min-height: 36px;
 }
 
 .app-shell .attachment-link {
@@ -196,7 +315,7 @@
   font-size: 12px;
 }
 
-.attachment-help:has(span:empty) {
+.attachment-help:empty {
   display: none;
 }
 
@@ -206,7 +325,7 @@
   gap: 6px;
   font-size: 12px;
   color: var(--ink);
-  background: #1a251d;
+  background: var(--theme-subtle, #1a251d);
   border: 1px solid var(--line);
   border-radius: 9px;
 }
@@ -219,11 +338,28 @@
   margin-bottom: 7px;
 }
 
-.attachment-chip span {
+.attachment-chip > svg {
+  flex: none;
+}
+
+.attachment-chip-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-shell .attachment-review-trigger {
+  flex: none;
+  min-height: 34px;
+  padding-inline: 6px;
+  border-radius: 6px;
+  color: var(--mint);
+  font-weight: 550;
+}
+
+.attachment-review-trigger:hover:enabled {
+  background: var(--composer);
 }
 
 .attachment-chip svg,
@@ -243,44 +379,169 @@
 }
 
 .attachment-error {
-  color: #efc7b0;
+  color: var(--theme-alert, #efc7b0);
   font-size: 13px;
   margin: 6px 4px 0;
 }
 
-.attachment-editor {
-  margin: 6px 4px;
-  color: var(--sub);
-  font-size: 12px;
-}
-
-.attachment-editor summary {
-  cursor: pointer;
-  width: fit-content;
-  border-radius: 4px;
-}
-
-.attachment-editor textarea {
-  display: block;
-  width: 100%;
-  min-height: 78px;
-  max-height: 20dvh;
-  padding: 9px;
-  margin-top: 7px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+.app-shell dialog.attachment-review {
+  width: min(720px, calc(100% - 24px));
+  height: 80dvh;
+  max-height: 80dvh;
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--line);
   background: var(--surface);
-  color: var(--ink);
-  font:
-    12px/1.5 ui-monospace,
-    monospace;
-  resize: vertical;
 }
 
-.attachment-review-note {
-  margin-top: 3px;
+.attachment-review[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.review-header {
+  padding: 18px 20px 12px;
+}
+
+.review-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 630;
+}
+
+.review-header p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 4px 0 0;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.review-header bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-tabs {
+  display: flex;
+  gap: 18px;
+  padding-inline: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-shell .review-tabs button {
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  color: var(--sub);
+  font-size: 14px;
+}
+
+.app-shell .review-tabs button[aria-selected="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+  font-weight: 600;
+}
+
+.review-panel {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.attachment-review :focus-visible {
+  outline-offset: -2px;
+}
+
+.review-panel p {
+  margin: 0;
+}
+
+.review-panel .review-note {
+  margin-bottom: 14px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.review-panel .review-text,
+.review-editor textarea {
+  font: 14px/1.65 "Geist Variable", system-ui, sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-text mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--theme-strong, #304e3b);
+  color: var(--mint);
+}
+
+.review-editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+.review-editor textarea {
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--base);
+  color: var(--ink);
+  resize: none;
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .review-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.review-edit {
+  margin-right: auto;
+  color: var(--mint);
+}
+
+.app-shell .review-actions button:hover:enabled {
+  background: var(--composer);
+}
+
+.app-shell .review-actions .review-send {
+  background: var(--mint);
+  color: var(--on-accent, #163021);
+}
+
+.app-shell .review-actions .review-send:hover:enabled {
+  background: var(--theme-fill, #d2f9de);
+}
+
+@media (max-width: 400px) {
+  .review-actions {
+    gap: 4px;
+    padding-inline: 8px;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -293,13 +554,12 @@
     transform: scale(1.12);
   }
 
-  .guide-back:hover,
-  .guide-secondary:hover {
+  .guide-back:hover {
     background: var(--composer);
   }
 
   .guide-continue:hover {
-    background: #d2f9de;
+    background: var(--theme-fill, #d2f9de);
   }
 }
 

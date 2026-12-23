@@ -1,5 +1,4 @@
-export async function demoReply(message: string, signal: AbortSignal) {
-  await new Promise<void>((resolve) => window.setTimeout(resolve, 280))
+export function demoReply(message: string, signal: AbortSignal) {
   signal.throwIfAborted()
   if (/^\s*(hi|hello|hey)[!. ]*$/i.test(message))
     return "Hi! What can I help you with?"

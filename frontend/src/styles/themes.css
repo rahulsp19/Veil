@@ -1,0 +1,234 @@
+.app-shell:is(
+  [data-theme="light"],
+  [data-theme="dark"],
+  [data-theme="system"]
+) {
+  --base: light-dark(#ffffff, #121212);
+  --side: var(--base);
+  --surface: light-dark(#f0f0f0, #262626);
+  --composer: light-dark(#ffffff, #333333);
+  --line: light-dark(#e5e5e5, #2e2e2e);
+  --ink: light-dark(#141414, #f2f2f2);
+  --sub: light-dark(#666666, #a3a3a3);
+  --mint: light-dark(#1f7a5a, #a8e6c8);
+  --on-accent: light-dark(#ffffff, #10241b);
+  --hover: light-dark(#f0f0f0, #2a2a2a);
+  --accent-line: var(--line);
+  --theme-text: var(--ink);
+  --theme-muted: var(--sub);
+  --theme-accent: var(--ink);
+  --theme-alert: var(--ink);
+  --theme-layer: var(--surface);
+  --theme-subtle: var(--surface);
+  --theme-raised: var(--hover);
+  --theme-strong: var(--hover);
+  --theme-outline: var(--line);
+  --theme-outline-active: var(--line);
+  --theme-fill: var(--hover);
+  --theme-wheel: conic-gradient(
+    var(--sub),
+    var(--line),
+    var(--ink),
+    var(--sub)
+  );
+}
+.app-shell[data-theme="light"] {
+  color-scheme: light;
+  --composer-shadow: 0 2px 12px #14141414;
+  --veil-logo-filter: brightness(0.65);
+}
+.app-shell[data-theme="dark"] {
+  color-scheme: dark;
+  --composer-shadow: none;
+}
+.app-shell[data-theme="system"] {
+  color-scheme: light dark;
+  --composer-shadow: none;
+}
+@media (prefers-color-scheme: light) {
+  .app-shell[data-theme="system"] {
+    --composer-shadow: 0 2px 12px #14141414;
+    --veil-logo-filter: brightness(0.65);
+  }
+}
+
+.app-shell[data-theme]
+  :is(
+    .brand img,
+    .welcome img,
+    .settings-tab-icon--about img,
+    .settings-themes img
+  ) {
+  filter: var(--veil-logo-filter, none);
+}
+
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .composer {
+  border-color: var(--line);
+  box-shadow: var(--composer-shadow);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .composer:focus-within {
+  border-color: var(--mint);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .composer
+  textarea::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .note,
+    .device-note,
+    .intro-strip,
+    .slabel,
+    .thread-heading p,
+    .chat-session-note
+  ) {
+  color: var(--sub);
+}
+
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .icon,
+    .icon[aria-pressed="true"],
+    .start svg,
+    .model svg,
+    .device-note svg,
+    .guide-note svg,
+    .privacy-opening,
+    .privacy-count,
+    .mask-count,
+    .privacy-placeholder,
+    .privacy-select select,
+    .disclosure-indicator,
+    .masked-preview-text mark,
+    .review-text mark,
+    .received-message mark,
+    .restored-value,
+    .draft-mask-hint,
+    .motion-sequence code,
+    .attachment-approval-file,
+    .sent-attachment svg,
+    .attachment-chip svg,
+    .approval-examples summary svg,
+    .review-edit,
+    .settings-notice,
+    .settings-tab-icon,
+    .settings-provider-logo,
+    .reply-progress summary svg,
+    .reply-progress li svg
+  ) {
+  color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(.turn-masking-tabs, .review-tabs, .settings-themes)
+  button:is([aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .guide-continue,
+    .attachment-approval .agent-gate__allow,
+    .settings-actions .settings-primary
+  ) {
+  background: var(--surface);
+  color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .settings-switch[aria-checked="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .settings-switch[aria-checked="true"]
+  span {
+  background: var(--base);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(.settings-remember input, .guide-preference input) {
+  accent-color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .model
+  i:not(.online) {
+  background: var(--sub);
+}
+
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(.submit, .review-actions .review-send):disabled {
+  opacity: 1;
+  background: var(--surface);
+  color: var(--sub);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .submit[aria-haspopup="dialog"],
+    .submit[aria-label="Stop response"]
+  ):enabled {
+  background: var(--surface);
+  color: var(--ink);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .submit[aria-label="Send message"],
+    .review-actions .review-send
+  ):enabled:hover {
+  background: var(--mint);
+  color: var(--on-accent);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .submit[aria-label="Send message"],
+    .review-actions .review-send
+  ):enabled {
+  background: var(--mint);
+  color: var(--on-accent);
+}
+
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .privacy-sidebar {
+  --privacy-rule: var(--line);
+  --privacy-hover: var(--hover);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(
+    .side,
+    .messages,
+    .privacy-panel-body,
+    .settings-pane,
+    .turn-masking-panel,
+    .review-panel
+  ) {
+  scrollbar-color: var(--sub) transparent;
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  :is(.attachment-link, .restored-value) {
+  text-decoration-color: var(--mint);
+}
+.app-shell:is([data-theme="light"], [data-theme="dark"], [data-theme="system"])
+  .reply-progress[data-waiting="true"]
+  .reply-progress-title {
+  background-image: linear-gradient(
+    90deg,
+    var(--sub) 30%,
+    var(--ink) 50%,
+    var(--sub) 70%
+  );
+  background-position: right;
+  background-size: 220% 100%;
+  background-clip: text;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:is(
+      [data-theme="light"],
+      [data-theme="dark"],
+      [data-theme="system"]
+    )
+    .reply-progress[data-waiting="true"]
+    .reply-progress-title {
+    background-image: none;
+  }
+}

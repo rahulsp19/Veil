@@ -55,7 +55,7 @@
   flex-direction: column;
   min-width: 0;
   background: var(--side);
-  border-right: 1px solid #262e27;
+  border-right: 1px solid var(--theme-outline, #262e27);
   padding: 10px 8px 13px;
 }
 
@@ -82,7 +82,6 @@
 .chat-list button,
 .model,
 .toolbar,
-.inspect-btn,
 .note,
 .speaker,
 .check,
@@ -100,7 +99,7 @@
   min-height: 36px;
   background: transparent;
   border: 1px solid transparent;
-  color: #dff4e5;
+  color: var(--theme-accent, #dff4e5);
   border-radius: 12px;
   padding: 2px 6px;
   font-size: 14px !important;
@@ -113,7 +112,7 @@
 .slabel {
   margin: 0 10px 8px;
   font-size: 12px;
-  color: #99a89d;
+  color: var(--theme-accent, #99a89d);
 }
 .chat-list {
   overflow: auto;
@@ -126,7 +125,7 @@
   min-height: 36px;
   padding: 7px 10px;
   text-align: left;
-  color: #bdc9bf;
+  color: var(--theme-accent, #bdc9bf);
   font-size: 13px;
 }
 
@@ -138,8 +137,8 @@
   white-space: nowrap;
 }
 .chat-list button[aria-current] {
-  background: #27352b;
-  color: #edf5ed;
+  background: var(--theme-raised, #27352b);
+  color: var(--theme-text, #edf5ed);
 }
 .side-bottom {
   border-top: 1px solid var(--line);
@@ -172,13 +171,13 @@
 }
 .model {
   margin-left: auto;
-  border: 1px solid #36463b;
-  background: #19221c;
+  border: 1px solid var(--theme-outline, #36463b);
+  background: var(--theme-subtle, #19221c);
   border-radius: 999px;
   padding: 6px 10px;
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: #ced9d0;
+  color: var(--theme-accent, #ced9d0);
   white-space: nowrap;
 }
 
@@ -186,7 +185,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ceb384;
+  background: var(--theme-fill, #ceb384);
 }
 .model .online {
   background: var(--mint);
@@ -261,7 +260,7 @@
 .composer {
   position: relative;
   background: var(--composer);
-  border: 1px solid #3b473e;
+  border: 1px solid var(--theme-outline, #3b473e);
   border-radius: 24px;
   padding: 0 14px 10px;
   box-shadow: inset 0 1px 0 #ffffff08;
@@ -271,7 +270,7 @@
   z-index: 1;
 }
 .composer:focus-within {
-  border-color: #7a9f85;
+  border-color: var(--theme-outline-active, #7a9f85);
 }
 .composer textarea {
   display: block;
@@ -291,44 +290,29 @@
 }
 
 .composer textarea::placeholder {
-  color: #b0bbb1;
+  color: var(--theme-accent, #b0bbb1);
 }
 .toolbar {
   justify-content: space-between;
   min-height: 36px;
 }
-.inspect-btn {
-  min-width: 0;
-  padding: 5px 8px;
-  border-radius: 16px;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  color: #d2ded4;
-}
-
-.inspect-btn svg {
-  color: #adccb6;
-}
-.inspect-btn.active {
-  background: #354a3c;
-  color: #dcf5e3;
-}
-.mask-count {
+.app-shell .mask-count {
   white-space: nowrap;
   padding: 1px 6px;
-  border: 1px solid #597361;
-  border-radius: 5px;
+  border: 1px solid var(--theme-outline-active, #597361);
+  border-radius: 8px;
   color: var(--mint);
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 550;
 }
 
 .submit {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   background: var(--mint);
-  color: #193223;
+  color: var(--on-accent, #193223);
   border-radius: 10px;
 }
 
@@ -336,7 +320,7 @@
   margin-top: -13px;
   min-height: 64px;
   gap: 8px;
-  background: #181f1a;
+  background: var(--theme-subtle, #181f1a);
   border: 1px solid var(--line);
   border-top: 0;
   border-radius: 0 0 24px 24px;
@@ -346,18 +330,18 @@
 }
 
 .device-note {
-  color: #b8c6bb;
+  color: var(--theme-accent, #b8c6bb);
   font-size: 12px;
   margin: 0;
 }
 .device-note svg,
 .intro-strip > svg {
-  color: #a2cbae;
+  color: var(--theme-accent, #a2cbae);
 }
 .intro-strip {
   width: 100%;
   min-width: 0;
-  color: #bed4c4;
+  color: var(--theme-accent, #bed4c4);
   font-size: 12px;
 }
 .intro-strip > button {
@@ -373,7 +357,7 @@
 .motion-sequence code {
   display: inline-block;
   color: var(--mint);
-  background: #2b3d31;
+  background: var(--theme-raised, #2b3d31);
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 11px;
@@ -392,39 +376,14 @@
 .static-sequence {
   display: none;
 }
-.inspection {
-  margin-top: 10px;
-  background: #17211a;
-  border: 1px solid #3c5142;
-  border-radius: 13px;
-  padding: 12px 15px;
-  max-height: 23dvh;
-  overflow: auto;
-}
-.inspection strong,
 .speaker {
   font-size: 12px;
-  color: #b7dcc3;
+  color: var(--theme-accent, #b7dcc3);
 }
-.inspection p,
 .answer,
 .user-msg {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.inspection p {
-  margin: 5px 0 10px;
-  font-family: ui-monospace, monospace;
-  font-size: 13px;
-}
-.inspection mark {
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: #304e3b;
-  color: var(--mint);
-}
-.inspection p:last-child {
-  margin-bottom: 0;
 }
 
 .suggestions {
@@ -443,7 +402,7 @@
   min-width: 0;
   min-height: 94px;
   padding: 15px 19px 12px;
-  border: 1px solid #303c33;
+  border: 1px solid var(--theme-outline, #303c33);
   border-radius: 24px;
   background: var(--surface);
   color: var(--ink);
@@ -454,11 +413,11 @@
 }
 
 .sample-btn > svg {
-  color: #acd3b8;
+  color: var(--theme-accent, #acd3b8);
 }
 
 .error {
-  color: #efc7b0;
+  color: var(--theme-alert, #efc7b0);
   font-size: 13px;
 }
 .error button {
@@ -467,17 +426,42 @@
 }
 .note {
   justify-content: center;
-  color: #a0ada4;
+  color: var(--theme-accent, #a0ada4);
   font-size: 11px;
   padding: 10px 12px 15px;
 }
 .icon {
   display: inline-grid;
   place-items: center;
-  min-width: 30px;
-  min-height: 30px;
-  color: #bfd0c3;
-  border-radius: 7px;
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--theme-accent, #bfd0c3);
+  border-radius: 50%;
+}
+
+.dialog-load-error {
+  position: fixed;
+  z-index: 8;
+  inset: auto 16px 16px auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100% - 32px);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 28px #0004;
+  font-size: 13px;
+}
+
+.dialog-load-error p { margin: 0; }
+.app-shell .dialog-load-error button {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--composer);
+  font-size: 13px;
 }
 
 .icon.mobile {
@@ -488,7 +472,7 @@
   color: var(--mint);
   border-radius: 4px;
   padding: 0 3px;
-  background: #26392d;
+  background: var(--theme-raised, #26392d);
   text-decoration: underline;
   text-decoration-color: #709b7c;
   text-underline-offset: 3px;
@@ -508,9 +492,9 @@
 .app-shell dialog {
   margin: auto;
   width: min(430px, calc(100% - 32px));
-  background: #202923;
+  background: var(--theme-subtle, #202923);
   color: var(--ink);
-  border: 1px solid #49594e;
+  border: 1px solid var(--theme-outline, #49594e);
   border-radius: 20px;
   padding: 24px;
   box-shadow: 0 24px 100px #0006;
@@ -531,7 +515,7 @@ dialog h2 {
 dialog p,
 dialog li {
   font-size: 14px;
-  color: #c9d2cb;
+  color: var(--theme-text, #c9d2cb);
 }
 dialog p svg {
   display: inline;
@@ -546,13 +530,13 @@ dialog li {
 }
 dialog code {
   font-size: 0.9em;
-  color: #d6f4df;
+  color: var(--theme-accent, #d6f4df);
 }
 .check {
   padding: 8px 13px;
   border-radius: 9px;
   background: var(--mint);
-  color: #163021;
+  color: var(--on-accent, #163021);
 }
 
 .start-icon {
@@ -560,9 +544,9 @@ dialog code {
   place-items: center;
   width: 29px;
   height: 29px;
-  border: 1px solid #3c4d40;
+  border: 1px solid var(--theme-outline, #3c4d40);
   border-radius: 10px;
-  background: #26342a;
+  background: var(--theme-raised, #26342a);
 }
 .privacy-actions,
 .model-actions {
@@ -571,33 +555,29 @@ dialog code {
   gap: 7px;
   min-width: 0;
 }
-.inspect-btn {
-  min-height: 32px;
-}
 .toolbar .mask-count {
   min-height: 26px;
 }
 .toolbar .model {
   min-height: 32px;
   background: transparent;
-  border-color: #536258;
+  border-color: var(--theme-outline-active, #536258);
 }
 @media (hover: hover) and (pointer: fine) {
   .side-bottom button:hover,
   .chat-list button:hover,
-  .inspect-btn:hover,
   .icon:hover {
-    background: #2b382f;
+    background: var(--theme-raised, #2b382f);
   }
   .app-shell .sample-btn:hover,
   .model:hover,
   .start:hover {
-    border-color: #6a8973;
-    background: #26342a;
+    border-color: var(--theme-outline-active, #6a8973);
+    background: var(--theme-raised, #26342a);
   }
   .submit:hover:enabled,
   .check:hover {
-    background: #d2f9de;
+    background: var(--theme-fill, #d2f9de);
   }
 }
 

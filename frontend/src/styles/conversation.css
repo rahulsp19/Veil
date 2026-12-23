@@ -1,17 +1,86 @@
+.masking-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 180ms var(--veil-ease),
+    opacity 150ms var(--veil-ease),
+    visibility 180ms;
+}
+
+.masking-reveal[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.masking-reveal-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@starting-style {
+  .masking-reveal[data-open="true"] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
 .turn-inspection {
-  max-height: 180px;
+  max-inline-size: 520px;
+  margin: 8px 8px 0;
+  padding: 0 12px 10px;
+  border-left: 2px solid var(--accent-line);
+  border-radius: 0 10px 10px 0;
+  background: var(--surface);
 }
 
-.turn-inspection-heading {
+.turn-masking-tabs {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
-.turn-inspection small {
+.app-shell .turn-masking-tabs button {
+  min-height: 38px;
+  border-bottom: 2px solid transparent;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 13px;
+}
+
+.app-shell .turn-masking-tabs button[aria-selected="true"] {
+  border-color: var(--mint);
+  color: var(--mint);
+  font-weight: 600;
+}
+
+.turn-masking-panel {
+  max-height: min(180px, 26dvh);
+  overflow: auto;
+  margin-top: 8px;
+  padding: 2px;
+  scrollbar-width: thin;
+}
+
+.masking-demo-note {
+  margin: 6px 2px 0;
+  color: var(--sub);
+  font-size: 11px;
+}
+
+.masked-preview-text {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.masked-preview-text mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--theme-strong, #304e3b);
+  color: var(--mint);
 }
 
 .app-shell .privacy-opening {
@@ -29,7 +98,7 @@
 }
 .app-shell .privacy-opening:hover,
 .app-shell:has(.privacy-popover:popover-open) .privacy-opening {
-  background: #24342a;
+  background: var(--theme-raised, #24342a);
   border-color: var(--accent-line);
 }
 .room.in-chat .messages {
@@ -88,7 +157,7 @@
 }
 
 .thread-heading p svg {
-  color: #a9c9b4;
+  color: var(--theme-accent, #a9c9b4);
 }
 
 .room.in-chat .messages article {
@@ -110,7 +179,7 @@
   min-height: 59px;
   padding: 16px 24px;
   border-radius: 26px 8px 26px 26px;
-  background: #253229;
+  background: var(--theme-raised, #253229);
   color: var(--ink);
   font-size: 16px;
 }
@@ -164,7 +233,7 @@
 }
 
 .messages .speaker svg {
-  color: #a6b4a9;
+  color: var(--theme-accent, #a6b4a9);
 }
 
 .messages .answer {
@@ -211,13 +280,13 @@
   color: var(--sub);
 }
 .reply-tools .icon[aria-pressed="true"] {
-  background: #2c4133;
+  background: var(--theme-raised, #2c4133);
   color: var(--mint);
   box-shadow: inset 0 0 0 1px var(--accent-line);
 }
 .command-popover {
   color: var(--ink);
-  background: #1f2a22;
+  background: var(--theme-subtle, #1f2a22);
   width: min(264px, calc(100vw - 24px));
   margin: 0;
   padding: 5px;
@@ -237,6 +306,18 @@
 .command-popover:popover-open {
   opacity: 1;
   transform: translateY(0);
+}
+
+.draft-mask-preview.command-popover {
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(240px, 45dvh);
+  overflow: auto;
+  padding: 12px 14px;
+  scrollbar-width: thin;
+}
+
+.draft-mask-preview .masked-preview-text {
+  margin-top: 6px;
 }
 
 @starting-style {
@@ -263,6 +344,16 @@
     position-area: block-start span-inline-start;
     justify-self: end;
   }
+  .composer {
+    anchor-name: --veil-composer;
+  }
+  .draft-mask-preview.command-popover {
+    position-area: none;
+    position-try-fallbacks: none;
+    inset: auto auto anchor(--veil-composer top, 120px)
+      clamp(12px, anchor(left, 12px), max(12px, calc(100vw - 402px)));
+    margin: 0 0 8px;
+  }
 }
 
 .app-shell .command-popover button,
@@ -279,7 +370,7 @@
 
 .command-popover svg {
   margin-top: 2px;
-  color: #b5cdbb;
+  color: var(--theme-accent, #b5cdbb);
 }
 
 .command-popover strong,
@@ -296,7 +387,7 @@
   font-size: 12px;
 }
 .command-popover button:hover {
-  background: #304135;
+  background: var(--theme-raised, #304135);
 }
 .command-popover button:focus-visible {
   outline-offset: -2px;
@@ -329,9 +420,10 @@
   --privacy-rule: #2c3931;
   --privacy-hover: #223127;
   --privacy-motion: 150ms;
+  --privacy-row-height: 44px;
   min-width: 0;
   min-height: 0;
-  background: var(--side);
+  background: var(--surface);
   color: var(--ink);
   font-size: 14px;
 }
@@ -343,7 +435,7 @@
   min-height: 18px;
   padding-inline: 4px;
   border-radius: 999px;
-  background: #2d4937;
+  background: var(--theme-strong, #2d4937);
   color: var(--mint);
   font-size: 11px;
   font-weight: 650;
@@ -355,15 +447,16 @@
   z-index: 6;
   grid-template-rows: auto minmax(0, 1fr) auto;
   inset: 52px 16px auto auto;
-  width: min(360px, calc(100vw - 24px));
+  width: min(340px, calc(100vw - 24px));
   max-height: min(70dvh, var(--privacy-desktop-limit, 70dvh));
   margin: 0;
+  padding: 16px;
   overflow: hidden;
-  border: 1px solid #36483a;
+  border: 1px solid var(--theme-outline, #36483a);
   border-radius: 16px;
-  box-shadow: 0 14px 40px #0007;
+  box-shadow: 0 4px 12px #0003, 0 20px 52px #0008;
   opacity: 0;
-  transform: translateY(-5px);
+  transform: translateY(-4px);
   transition:
     opacity var(--privacy-motion) var(--veil-ease),
     transform var(--privacy-motion) var(--veil-ease),
@@ -378,7 +471,7 @@
 @starting-style {
   .privacy-popover:popover-open {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(-4px);
   }
 }
 
@@ -392,21 +485,16 @@
   }
 }
 
-.privacy-panel-header,
-.privacy-panel-footer {
-  padding: 8px 16px;
-}
 .privacy-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-block-start: 12px;
 }
 .privacy-panel-header h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -422,7 +510,6 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #46564a transparent;
-  padding-inline: 16px;
 }
 .privacy-panel-body p {
   margin: 4px 0 0;
@@ -432,37 +519,42 @@
 }
 .privacy-panel-body > section,
 .privacy-panel-body > details {
-  padding-block: 8px;
   border-top: 1px solid var(--privacy-rule);
 }
 .privacy-panel-body > .protected-items {
-  padding-top: 0;
   border-top: 0;
 }
-.privacy-panel-body .privacy-example {
-  margin: 0 0 4px;
-  font-size: 12px;
+.privacy-panel-body .privacy-empty {
+  display: flex;
+  align-items: center;
+  min-height: var(--privacy-row-height);
+  margin: 0;
 }
-.privacy-example code:last-child {
-  color: var(--mint);
+.privacy-mode,
+.privacy-explainer,
+.received-message[open] {
+  padding-block-end: 8px;
 }
 
 .privacy-property-row,
 .mask-entry-main {
   display: flex;
   align-items: center;
-  min-height: 32px;
+  height: var(--privacy-row-height);
   gap: 8px;
 }
 .privacy-property-row {
   justify-content: space-between;
   font-weight: 550;
 }
+.privacy-panel-body .privacy-mode p {
+  margin-block-start: 0;
+}
 .privacy-select {
   display: inline-flex;
   position: relative;
   max-width: 50%;
-  background: #222e25;
+  background: var(--theme-subtle, #222e25);
   border-radius: 6px;
 }
 .privacy-select select {
@@ -493,6 +585,10 @@
 .mask-entry {
   border-radius: 6px;
 }
+.mask-group + .mask-group,
+.mask-entry + .mask-entry {
+  border-top: 1px solid var(--privacy-rule);
+}
 .mask-entry:hover,
 .mask-entry:focus-within {
   background: var(--privacy-hover);
@@ -501,27 +597,30 @@
   flex: none;
   padding: 2px 6px;
   border-radius: 6px;
-  background: #293e30;
+  background: var(--theme-raised, #293e30);
   color: var(--mint);
   font-size: 12px;
 }
 .mask-original {
   flex: 1;
   min-width: 0;
+  max-height: 100%;
   color: var(--sub);
   font-size: 13px;
+  overflow: auto;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
   text-align: right;
 }
 .mask-entry-main .icon {
   flex: none;
-  width: 30px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   color: var(--sub);
 }
 .protected-items:has(.mask-options-trigger)
   .mask-entry-main:not(:has(.mask-options-trigger)) {
-  padding-inline-end: 38px;
+  padding-inline-end: 44px;
 }
 .mask-options.command-popover {
   width: min(178px, calc(100vw - 40px));
@@ -551,25 +650,27 @@
   background: transparent;
 }
 
-.privacy-panel-body > details {
-  padding-block: 4px;
-}
-.privacy-disclosure {
+.app-shell .privacy-disclosure {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  border-radius: 6px;
+  width: 100%;
+  min-height: var(--privacy-row-height);
+  background: transparent;
   cursor: pointer;
   list-style: none;
+  text-align: left;
   font-size: 14px;
   font-weight: 500;
+}
+.privacy-panel-body > .privacy-disclosure {
+  box-shadow: inset 0 1px var(--privacy-rule);
 }
 .privacy-disclosure::-webkit-details-marker {
   display: none;
 }
-.privacy-disclosure:hover {
+.app-shell .privacy-disclosure:not(:disabled):is(:hover, :focus-visible) {
   background: var(--privacy-hover);
 }
 .disclosure-indicator {
@@ -627,19 +728,18 @@ details[open] > .privacy-disclosure .disclosure-indicator {
   justify-content: space-between;
 }
 .app-shell .privacy-panel-footer button {
-  min-height: 32px;
-  padding-inline: 4px;
+  min-height: var(--privacy-row-height);
   border-radius: 6px;
   color: var(--sub);
   font-size: 12px;
 }
 .app-shell .privacy-panel-footer button:last-child {
-  color: #e1b9ac;
+  color: var(--theme-alert, #e1b9ac);
 }
 .privacy-panel-footer button:hover:enabled {
   background: var(--privacy-hover);
 }
-.privacy-sidebar :is(button, summary, select, input, pre):focus-visible {
+.privacy-sidebar :is(button, summary, select, input, pre, .mask-original):focus-visible {
   outline-offset: -2px;
 }
 .privacy-sidebar :is(button, summary, .privacy-select, .mask-entry) {
@@ -655,17 +755,17 @@ details[open] > .privacy-disclosure .disclosure-indicator {
     inset: auto 0 max(8px, calc(100dvh - var(--privacy-dock-top, 64dvh) + 8px));
     justify-self: auto;
     align-self: auto;
-    width: min(440px, calc(100vw - 16px));
+    width: min(340px, calc(100vw - 16px));
     max-height: min(
       70dvh,
       max(0px, calc(var(--privacy-dock-top, 64dvh) - 16px))
     );
     margin: 0 auto;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   @starting-style {
     .privacy-popover:popover-open {
-      transform: translateY(6px);
+      transform: translateY(4px);
     }
   }
 }
@@ -699,9 +799,9 @@ details[open] > .privacy-disclosure .disclosure-indicator {
   position: absolute;
   z-index: 2;
   padding: 3px 7px;
-  border: 1px solid #47644f;
+  border: 1px solid var(--theme-outline-active, #47644f);
   border-radius: 6px;
-  background: #18271f;
+  background: var(--theme-subtle, #18271f);
   color: var(--mint);
   font-size: 12px;
   white-space: nowrap;
@@ -716,6 +816,9 @@ details[open] > .privacy-disclosure .disclosure-indicator {
   font-size: 12px;
 }
 .app-shell .sent-mask-summary button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 3px;
   border-radius: 4px;
   color: var(--mint);
@@ -723,8 +826,17 @@ details[open] > .privacy-disclosure .disclosure-indicator {
   text-underline-offset: 3px;
   font-size: 12px;
 }
+.sent-mask-summary button svg {
+  color: var(--theme-text, currentColor);
+  transition: transform 180ms var(--veil-ease);
+}
+.sent-mask-summary button[aria-expanded="true"] svg {
+  transform: rotate(-180deg);
+}
 
 .app-shell dialog.attachment-guide[open],
+.app-shell dialog.attachment-review[open],
+.app-shell dialog.settings-dialog[open],
 .app-shell dialog.model-dialog[open] {
   animation: dialog-in var(--menu-time) var(--veil-ease);
 }
@@ -758,16 +870,8 @@ details[open] > .privacy-disclosure .disclosure-indicator {
 }
 
 @media (max-width: 520px) {
-  .toolbar .inspect-btn {
-    width: 34px;
-    justify-content: center;
-    padding: 0;
-  }
-  .toolbar .inspect-btn span {
-    display: none;
-  }
   .toolbar .model {
-    gap: 6px;
+    gap: 4px;
     max-width: 130px;
   }
   .room.in-chat {
@@ -792,6 +896,10 @@ details[open] > .privacy-disclosure .disclosure-indicator {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .masking-reveal,
+  .sent-mask-summary button svg {
+    transition: none;
+  }
   .privacy-sidebar {
     --privacy-motion: 0ms;
     transform: none;
@@ -807,18 +915,6 @@ details[open] > .privacy-disclosure .disclosure-indicator {
 
 .support-guide-link {
   display: none;
-}
-
-@media (min-width: 761px) {
-  @supports (position-area: block-start span-inline-end) {
-    .privacy-command {
-      width: 280px;
-      margin-inline-start: -96px;
-    }
-    .app-shell .privacy-command button {
-      padding-block: 11px;
-    }
-  }
 }
 
 @media (max-width: 640px) {
@@ -856,3 +952,55 @@ details[open] > .privacy-disclosure .disclosure-indicator {
     max-width: 111px;
   }
 }
+
+.reply-progress {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 12px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.reply-progress summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  list-style: none;
+  cursor: pointer;
+}
+.reply-progress summary::-webkit-details-marker { display: none; }
+.reply-progress summary svg { color: var(--mint); }
+.reply-progress details[open] summary svg { transform: rotate(180deg); }
+.reply-progress ol {
+  display: grid;
+  gap: 5px;
+  padding: 6px 10px;
+  margin: 0;
+  border-left: 1px solid var(--accent-line);
+  list-style: none;
+}
+.reply-progress li { display: flex; align-items: center; gap: 7px; }
+.reply-progress li svg { flex: none; color: var(--mint); }
+.reply-progress-dots { display: flex; align-items: center; gap: 3px; }
+.reply-progress-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reply-progress-dots i { animation: reply-pulse 960ms ease-in-out infinite; }
+  .reply-progress-dots i:nth-child(2) { animation-delay: 130ms; }
+  .reply-progress-dots i:nth-child(3) { animation-delay: 260ms; }
+  .reply-progress[data-waiting="true"] .reply-progress-title {
+    background: linear-gradient(90deg, var(--sub) 30%, var(--mint) 50%, var(--sub) 70%) right / 220% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: reply-shimmer 1.55s linear infinite;
+  }
+}
+@keyframes reply-pulse {
+  0%, 100% { opacity: .4; }
+  50% { opacity: 1; }
+}
+@keyframes reply-shimmer { to { background-position: left; } }

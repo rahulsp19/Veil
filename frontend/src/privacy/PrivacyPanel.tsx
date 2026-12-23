@@ -5,7 +5,15 @@ import {
   type FormEvent,
   type RefObject,
 } from "react"
-import { ChevronDown, Ellipsis, Eye, EyeOff, Plus, X } from "lucide-react"
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  DotsThreeIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  PlusIcon,
+  XIcon,
+} from "@phosphor-icons/react"
 import {
   canCorrect,
   placeholderKind,
@@ -51,6 +59,8 @@ type Props = {
   vault: Vault
   draftValues: Map<string, MaskedValue>
   messages: InspectedMessage[]
+  previewLabel?: string
+  onPreview: () => void
   selected: number | null
   onSelect: (index: number | null) => void
   onMask: (value: string) => string
@@ -69,6 +79,8 @@ export function PrivacyPanel({
   vault,
   draftValues,
   messages,
+  previewLabel,
+  onPreview,
   selected,
   onSelect,
   onMask,
@@ -174,6 +186,12 @@ export function PrivacyPanel({
     })
   }
 
+  const receivedLabel = (
+    <>
+      What the AI received
+      <CaretDownIcon className="disclosure-indicator" aria-hidden="true" />
+    </>
+  )
   const content = (
     <>
       <header className="privacy-panel-header">
@@ -189,9 +207,10 @@ export function PrivacyPanel({
           type="button"
           className="icon"
           aria-label="Close privacy popover"
+          title="Close privacy popover"
           onClick={() => panel.current?.hidePopover()}
         >
-          <X size={18} />
+          <XIcon />
         </button>
       </header>
       <div className="privacy-panel-body">
@@ -205,11 +224,7 @@ export function PrivacyPanel({
             </h3>
           )}
           {count === 0 && (
-            <>
-              <p className="privacy-example">
-                <code>sam@example.test</code> {"→"} <code>[EMAIL_1]</code>
-              </p>
-            </>
+            <p className="privacy-empty">Detected details will appear here.</p>
           )}
           {[...groups].map(([kind, items]) => (
             <div key={kind} className="mask-group">
@@ -222,17 +237,21 @@ export function PrivacyPanel({
                   <div key={tag} className="mask-entry">
                     <div className="mask-entry-main">
                       <code className="privacy-placeholder">{tag}</code>
-                      <span className="mask-original">
+                      <span
+                        className="mask-original"
+                        tabIndex={exposed ? 0 : undefined}
+                      >
                         {exposed ? value : "••••••"}
                       </span>
                       <button
                         type="button"
                         className="icon mask-reveal"
                         aria-label={(exposed ? "Hide " : "Reveal ") + tag}
+                        title={(exposed ? "Hide " : "Reveal ") + tag}
                         aria-pressed={exposed}
                         onClick={() => toggleReveal(tag, value)}
                       >
-                        {exposed ? <EyeOff size={15} /> : <Eye size={15} />}
+                        {exposed ? <EyeSlashIcon /> : <EyeIcon />}
                       </button>
                       {editable && (
                         <>
@@ -240,9 +259,10 @@ export function PrivacyPanel({
                             type="button"
                             className="icon mask-options-trigger"
                             aria-label={"Masking options for " + tag}
+                            title={"Masking options for " + tag}
                             popoverTarget={"veil-mask-options-" + tag}
                           >
-                            <Ellipsis size={16} />
+                            <DotsThreeIcon />
                           </button>
                           <div
                             id={"veil-mask-options-" + tag}
@@ -290,7 +310,7 @@ export function PrivacyPanel({
                 <option value="standard">Standard</option>
                 <option value="expanded">Expanded</option>
               </select>
-              <ChevronDown size={13} aria-hidden="true" />
+              <CaretDownIcon aria-hidden="true" />
             </span>
           </div>
           <p id="privacy-mode-description">
@@ -302,8 +322,7 @@ export function PrivacyPanel({
         <details className="privacy-manual">
           <summary className="privacy-disclosure">
             <span>Mask something missed</span>
-            <ChevronDown
-              size={14}
+            <CaretDownIcon
               className="disclosure-indicator"
               aria-hidden="true"
             />
@@ -326,25 +345,19 @@ export function PrivacyPanel({
                 className="icon"
                 type="submit"
                 aria-label="Add manual mask"
+                title="Add manual mask"
                 disabled={!manual.trim()}
               >
-                <Plus size={17} />
+                <PlusIcon />
               </button>
             </div>
             <p role="status">{notice}</p>
           </form>
         </details>
-        <details ref={received} className="received-message">
-          <summary className="privacy-disclosure">
-            What the AI received
-            <ChevronDown
-              size={14}
-              className="disclosure-indicator"
-              aria-hidden="true"
-            />
-          </summary>
-          <div className="privacy-property-row">
-            {message && (
+        {message ? (
+          <details ref={received} className="received-message">
+            <summary className="privacy-disclosure">{receivedLabel}</summary>
+            <div className="privacy-property-row">
               <span className="privacy-select">
                 <select
                   aria-label="Message to inspect"
@@ -357,35 +370,46 @@ export function PrivacyPanel({
                     </option>
                   ))}
                 </select>
-                <ChevronDown size={13} aria-hidden="true" />
+                <CaretDownIcon aria-hidden="true" />
               </span>
-            )}
-          </div>
-          {message ? (
-            <>
-              <pre tabIndex={0}>
-                {replyParts(message.content, vault).map((part, i) =>
-                  part.tag ? <mark key={i}>{part.tag}</mark> : part.text
-                )}
-              </pre>
-              {message.demo && (
-                <p className="privacy-preview-note">
-                  Local demo · no message was sent to the AI
-                </p>
+            </div>
+            <pre tabIndex={0}>
+              {replyParts(message.content, vault).map((part, i) =>
+                part.tag ? <mark key={i}>{part.tag}</mark> : part.text
               )}
-            </>
-          ) : (
-            <p className="privacy-empty">
-              Your masked message will appear here.
-            </p>
-          )}
-        </details>
+            </pre>
+            {message.demo && (
+              <p className="privacy-preview-note">
+                Local demo · no message was sent to the AI
+              </p>
+            )}
+          </details>
+        ) : (
+          <button type="button" className="privacy-disclosure" disabled>
+            {receivedLabel}
+          </button>
+        )}
+        {previewLabel && (
+          <button
+            className="privacy-disclosure"
+            type="button"
+            onClick={() => {
+              panel.current?.hidePopover()
+              onPreview()
+            }}
+          >
+            {previewLabel}
+            <CaretRightIcon
+              className="disclosure-indicator"
+              aria-hidden="true"
+            />
+          </button>
+        )}
         {exclusions.length > 0 && (
           <details className="privacy-corrections">
             <summary className="privacy-disclosure">
               <span>Masking exceptions ({exclusions.length})</span>
-              <ChevronDown
-                size={14}
+              <CaretDownIcon
                 className="disclosure-indicator"
                 aria-hidden="true"
               />
@@ -396,7 +420,17 @@ export function PrivacyPanel({
               return (
                 <div key={value} className="mask-entry">
                   <div className="mask-entry-main">
-                    <span className="mask-original">
+                    <button
+                      className="privacy-text-button"
+                      type="button"
+                      onClick={() => onRestoreMasking(value)}
+                    >
+                      Restore masking
+                    </button>
+                    <span
+                      className="mask-original"
+                      tabIndex={exposed ? 0 : undefined}
+                    >
                       {exposed ? value : "••••••"}
                     </span>
                     <button
@@ -405,19 +439,15 @@ export function PrivacyPanel({
                       aria-label={
                         (exposed ? "Hide" : "Reveal") + " exception " + (i + 1)
                       }
+                      title={
+                        (exposed ? "Hide" : "Reveal") + " exception " + (i + 1)
+                      }
                       aria-pressed={exposed}
                       onClick={() => toggleReveal(key, value)}
                     >
-                      {exposed ? <EyeOff size={15} /> : <Eye size={15} />}
+                      {exposed ? <EyeSlashIcon /> : <EyeIcon />}
                     </button>
                   </div>
-                  <button
-                    className="privacy-text-button"
-                    type="button"
-                    onClick={() => onRestoreMasking(value)}
-                  >
-                    Restore masking
-                  </button>
                 </div>
               )
             })}

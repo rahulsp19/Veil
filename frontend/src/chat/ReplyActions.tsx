@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from "react"
 import {
-  Copy,
-  Download,
-  Ellipsis,
-  ScanLine,
-  Share2,
-  ThumbsDown,
-  ThumbsUp,
-} from "lucide-react"
+  FilesIcon,
+  DownloadSimpleIcon,
+  DotsThreeIcon,
+  ScanIcon,
+  ExportIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+} from "@phosphor-icons/react"
 
 export function ReplyActions({
   visibleReply,
@@ -71,7 +71,7 @@ export function ReplyActions({
           aria-label="Copy reply"
           onClick={() => void copy(visibleReply, "Copied reply.")}
         >
-          <Copy size={15} />
+          <FilesIcon />
         </button>
         <button
           type="button"
@@ -80,7 +80,7 @@ export function ReplyActions({
           aria-label="Share masked reply"
           onClick={() => void share()}
         >
-          <Share2 size={15} />
+          <ExportIcon />
         </button>
         <button
           type="button"
@@ -89,7 +89,7 @@ export function ReplyActions({
           aria-label="Download masked reply"
           onClick={download}
         >
-          <Download size={15} />
+          <DownloadSimpleIcon />
         </button>
         <div className="reply-more">
           <button
@@ -99,7 +99,7 @@ export function ReplyActions({
             aria-label="More response actions"
             popoverTarget={menuId}
           >
-            <Ellipsis size={17} />
+            <DotsThreeIcon />
           </button>
           <div
             className="command-popover reply-menu"
@@ -115,7 +115,7 @@ export function ReplyActions({
                 void copy(maskedReply, "Copied masked reply.")
               }}
             >
-              <Copy size={15} />
+              <FilesIcon />
               <strong>Copy masked reply</strong>
             </button>
             <button
@@ -125,7 +125,7 @@ export function ReplyActions({
                 onInspect()
               }}
             >
-              <ScanLine size={15} />
+              <ScanIcon />
               <strong>View masked message</strong>
             </button>
           </div>
@@ -143,7 +143,7 @@ export function ReplyActions({
             aria-pressed={feedback === "up"}
             onClick={() => onFeedback(feedback === "up" ? undefined : "up")}
           >
-            <ThumbsUp size={15} />
+            <ThumbsUpIcon />
           </button>
           <button
             type="button"
@@ -153,7 +153,7 @@ export function ReplyActions({
             aria-pressed={feedback === "down"}
             onClick={() => onFeedback(feedback === "down" ? undefined : "down")}
           >
-            <ThumbsDown size={15} />
+            <ThumbsDownIcon />
           </button>
         </div>
       </div>
