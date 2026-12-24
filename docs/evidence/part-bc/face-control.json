@@ -1,0 +1,17 @@
+[
+  {
+    "name": "standalone-public-portrait",
+    "faceBoxes": [
+      {
+        "x": 150,
+        "y": 55,
+        "width": 149,
+        "height": 149
+      }
+    ]
+  },
+  {
+    "name": "tiny-face-negative-control",
+    "faceBoxes": []
+  }
+]

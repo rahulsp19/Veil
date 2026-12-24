@@ -1,0 +1,64 @@
+{
+  "mode": "balanced",
+  "distortion": "low_resolution",
+  "layout": "aadhaar_compact",
+  "fields": [
+    {
+      "name": "face",
+      "automaticPercent": 0,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "name",
+      "automaticPercent": 80.8,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "date_of_birth",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    },
+    {
+      "name": "gender",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    },
+    {
+      "name": "address",
+      "automaticPercent": 81.2,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "mobile",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    },
+    {
+      "name": "qr_code",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    },
+    {
+      "name": "id_number",
+      "automaticPercent": 90.3,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    }
+  ],
+  "requiredFields": [],
+  "manual": [
+    "face",
+    "name",
+    "address",
+    "id_number"
+  ],
+  "recognized": false,
+  "export": "balanced-low_resolution-aadhaar_0171.jpg"
+}

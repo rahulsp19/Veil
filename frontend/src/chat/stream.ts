@@ -4,6 +4,7 @@ import {
   type Connection,
   type Provider,
 } from "../lib/modelConnections"
+import { withoutPartialPlaceholder } from "../privacy/privacy"
 
 export async function streamChat(
   messages: ChatMessage[],
@@ -68,7 +69,7 @@ export async function streamChat(
           const delta = choice?.delta?.content ?? choice?.delta?.refusal
           if (typeof delta === "string" && delta) {
             output += delta
-            onText(output)
+            onText(withoutPartialPlaceholder(output))
           }
           if (choice?.finish_reason) complete = true
           continue
@@ -76,14 +77,15 @@ export async function streamChat(
         if (event.error) throw new Error(event.error)
         if (typeof event.delta === "string") {
           output += event.delta
-          onText(output)
+          onText(withoutPartialPlaceholder(output))
         }
         if (event.done) complete = true
       }
     }
-    if (!complete || !output)
+    const visible = withoutPartialPlaceholder(output)
+    if (!complete || !visible.trim())
       throw new Error("The reply ended early. Please try again.")
-    return output
+    return visible
   } finally {
     reader.releaseLock()
   }

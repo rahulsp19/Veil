@@ -10,6 +10,50 @@ const providerURLs = {
 const instructions =
   "Answer the user directly. Personal details may appear as placeholders such as [EMAIL_1]. Preserve them exactly wherever those details belong in your reply.";
 
+const imagePrefix = "data:image/jpeg;base64,";
+const maxImageBytes = 2 * 1024 * 1024;
+export function validMaskedImage(value) {
+  if (typeof value !== "string" || !value.startsWith(imagePrefix)) return false;
+  const encoded = value.slice(imagePrefix.length);
+  if (
+    encoded.length > 4 * Math.ceil(maxImageBytes / 3) ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)
+  )
+    return false;
+  const image = Buffer.from(encoded, "base64");
+  if (
+    image.length > maxImageBytes ||
+    image.toString("base64") !== encoded ||
+    image[0] !== 0xff ||
+    image[1] !== 0xd8 ||
+    image.at(-2) !== 0xff ||
+    image.at(-1) !== 0xd9
+  )
+    return false;
+  let dimensions = false;
+  for (let offset = 2; offset + 3 < image.length;) {
+    const marker = image[offset + 1];
+    if (
+      image[offset] !== 0xff ||
+      (marker >= 0xe0 && marker <= 0xef) ||
+      marker === 0xfe
+    )
+      return false;
+    const length = image.readUInt16BE(offset + 2);
+    const next = offset + 2 + length;
+    if (length < 2 || next > image.length) return false;
+    if (marker === 0xc0) {
+      if (length < 8) return false;
+      const height = image.readUInt16BE(offset + 5);
+      const width = image.readUInt16BE(offset + 7);
+      dimensions = height > 0 && width > 0 && height <= 1800 && width <= 1800;
+    }
+    if (marker === 0xda) return dimensions && next < image.length - 2;
+    offset = next;
+  }
+  return false;
+}
+
 function connectionClient(connection) {
   if (
     !connection ||
@@ -85,21 +129,19 @@ export function createApi({ client, model }) {
         res.json({ ready: true });
       } catch (error) {
         if (!abort.signal.aborted)
-          res
-            .status(502)
-            .json({
-              error: providerError(
-                error,
-                "The connection test failed. Check the model ID and API key.",
-              ),
-            });
+          res.status(502).json({
+            error: providerError(
+              error,
+              "The connection test failed. Check the model ID and API key.",
+            ),
+          });
       }
     },
   );
   router.post(
     "/chat",
     sameOrigin,
-    express.json({ limit: "256kb" }),
+    express.json({ limit: "3200kb" }),
     async (req, res) => {
       const configured = req.body?.connection;
       const selectedClient = configured ? connectionClient(configured) : client;
@@ -118,16 +160,23 @@ export function createApi({ client, model }) {
         messages.length > 200 ||
         messages.at(-1)?.role !== "user" ||
         messages.some(
-          (m) =>
+          (m, index) =>
             !m ||
             !["user", "assistant"].includes(m.role) ||
             typeof m.content !== "string" ||
-            !m.content.trim(),
-        )
+            !m.content.trim() ||
+            (m.image !== undefined &&
+              (index !== messages.length - 1 || !validMaskedImage(m.image))),
+        ) ||
+        messages.reduce(
+          (bytes, message) => bytes + Buffer.byteLength(message.content),
+          0,
+        ) >
+          256 * 1024
       ) {
         return res.status(400).json({
           error:
-            "The conversation is empty or too long. Start a new chat and try again.",
+            "Send a valid masked message or a supported masked JPEG. The conversation may be too long.",
         });
       }
       const abort = new AbortController();
@@ -139,7 +188,15 @@ export function createApi({ client, model }) {
               model: configured.model,
               messages: [
                 { role: "system", content: instructions },
-                ...messages.map(({ role, content }) => ({ role, content })),
+                ...messages.map(({ role, content, image }) => ({
+                  role,
+                  content: image
+                    ? [
+                        { type: "text", text: content },
+                        { type: "image_url", image_url: { url: image } },
+                      ]
+                    : content,
+                })),
               ],
               stream: true,
             },
@@ -161,7 +218,15 @@ export function createApi({ client, model }) {
         const stream = await client.responses.create(
           {
             model,
-            input: messages.map(({ role, content }) => ({ role, content })),
+            input: messages.map(({ role, content, image }) => ({
+              role,
+              content: image
+                ? [
+                    { type: "input_text", text: content },
+                    { type: "input_image", image_url: image, detail: "auto" },
+                  ]
+                : content,
+            })),
             store: false,
             stream: true,
             instructions,
@@ -191,10 +256,13 @@ export function createApi({ client, model }) {
         res.end('{"done":true}\n');
       } catch (error) {
         if (abort.signal.aborted) return;
-        const message = providerError(
-          error,
-          "The model connection was interrupted. Check the server configuration and try again.",
-        );
+        const message =
+          messages.at(-1)?.image && [400, 415, 422].includes(error.status)
+            ? "This model rejected the image. Choose a vision-capable model."
+            : providerError(
+                error,
+                "The model connection was interrupted. Check the server configuration and try again.",
+              );
         if (res.headersSent) res.end(JSON.stringify({ error: message }) + "\n");
         else res.status(502).json({ error: message });
       }

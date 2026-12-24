@@ -13,6 +13,9 @@ type Props = {
 
 const names: Record<string, string> = {
   AADHAAR: "Aadhaar number",
+  ID_NUMBER: "ID number",
+  FATHER_NAME: "father's name",
+  SIGNATURE: "signature",
   PAN: "PAN",
   PHONE: "phone",
   EMAIL: "email",
@@ -22,6 +25,9 @@ const names: Record<string, string> = {
   PASSPORT: "passport number",
   ADDRESS: "address",
   DOB: "birth date",
+  ISSUE_DATE: "issue date",
+  FACE: "face",
+  QR: "QR code",
   DATE: "date",
   GENDER: "gender entry",
   AMOUNT: "amount",

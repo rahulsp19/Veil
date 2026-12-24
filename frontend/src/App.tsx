@@ -25,13 +25,21 @@ import {
 import {
   canCorrect,
   mask,
+  normalizeMode,
   placeholderKind,
   replyParts,
   restore,
   type MaskSettings,
   type MaskedValue,
   type Vault,
+  type NameDetector,
 } from "./privacy/privacy"
+import { useNameModel } from "./privacy/useNameModel"
+import {
+  historyMaskSettings,
+  snapshotHistory,
+  turnPlaceholders,
+} from "./privacy/savedHistory"
 import { PrivacyPanel } from "./privacy/PrivacyPanel"
 import { DraftEditor } from "./chat/DraftEditor"
 import { ReplyActions } from "./chat/ReplyActions"
@@ -40,10 +48,12 @@ import { streamChat } from "./chat/stream"
 import { AttachmentDialog } from "./attachments/AttachmentDialog"
 import {
   attachmentTypes,
+  isImageFile,
   messageWithAttachment,
   readAttachment,
   type Attachment,
 } from "./attachments/attachment"
+import type { Box, ImageDraft } from "./attachments/imageMasking"
 import { useAttachmentDialog } from "./attachments/useAttachmentDialog"
 import { useChatScroll } from "./chat/useChatScroll"
 import { RestoredReply } from "./chat/RestoredReply"
@@ -66,10 +76,12 @@ import "./styles/themes.css"
 const mark = import.meta.env.BASE_URL + "veil-mark.svg"
 const SettingsDialog = lazy(() => import("./components/SettingsDialog"))
 const AttachmentReview = lazy(() => import("./attachments/AttachmentReview"))
+const ImageReview = lazy(() => import("./attachments/ImageReview"))
 
 type Turn = {
   user: string
   attachment?: Attachment
+  image?: string
   maskCount: number
   maskTypes?: Record<string, number>
   answer: string
@@ -83,6 +95,7 @@ type Conversation = {
   id: string
   draft: string
   attachment?: Attachment
+  image?: ImageDraft
   attachmentError?: string
   turns: Turn[]
   vault: Vault
@@ -93,7 +106,7 @@ const fresh = (): Conversation => ({
   draft: "",
   turns: [],
   vault: new Map(),
-  privacy: { mode: "standard", manual: [], excluded: [] },
+  privacy: { mode: "balanced", manual: [], excluded: [] },
 })
 const historyKey = "veil.chat-history"
 const chatsKey = "veil.saved-chats"
@@ -101,23 +114,33 @@ const chatsKey = "veil.saved-chats"
 function savedChats() {
   if (!readDevice<boolean>(historyKey, false)) return [fresh()]
   const stored = readDevice<
-    (Omit<Conversation, "vault"> & { vault: [string, string][] })[]
-  >(chatsKey, [])
-  if (!Array.isArray(stored)) return [fresh()]
-  const chats = stored.flatMap((chat) => {
+    | { version: 2; chats: { id: string; turns: Turn[]; mode: unknown }[] }
+    | (Omit<Conversation, "vault"> & { vault: [string, string][] })[]
+    | null
+  >(chatsKey, null)
+  const legacy = Array.isArray(stored)
+  const items = legacy ? stored : stored?.version === 2 ? stored.chats : []
+  if (!Array.isArray(items)) return [fresh()]
+  const chats = items.flatMap((chat) => {
     if (
       typeof chat?.id !== "string" ||
       !Array.isArray(chat.turns) ||
-      !Array.isArray(chat.vault) ||
-      !Array.isArray(chat.privacy?.manual) ||
-      !Array.isArray(chat.privacy?.excluded)
+      !chat.turns.every(
+        (turn) =>
+          typeof turn?.user === "string" && typeof turn?.answer === "string"
+      )
     )
       return []
-    const vault = new Map(
-      chat.vault.filter(
-        (pair) =>
-          Array.isArray(pair) && pair.every((item) => typeof item === "string")
-      )
+    const earlier = legacy && "vault" in chat ? chat : undefined
+    const vault: Vault = new Map(
+      Array.isArray(earlier?.vault)
+        ? earlier.vault.filter(
+            (pair) =>
+              Array.isArray(pair) &&
+              pair.length === 2 &&
+              pair.every((item) => typeof item === "string")
+          )
+        : []
     )
     const turns = chat.turns.map((turn): Turn =>
       turn.state === "pending"
@@ -128,7 +151,28 @@ function savedChats() {
           }
         : turn
     )
-    return [{ ...fresh(), id: chat.id, vault, turns, privacy: chat.privacy }]
+    return [
+      {
+        ...fresh(),
+        id: chat.id,
+        vault,
+        turns,
+        privacy: {
+          mode: normalizeMode(
+            earlier?.privacy?.mode ?? ("mode" in chat ? chat.mode : undefined)
+          ),
+          manual: [
+            ...(Array.isArray(earlier?.privacy?.manual)
+              ? earlier.privacy.manual
+              : []),
+            ...(Array.isArray(earlier?.privacy?.excluded)
+              ? earlier.privacy.excluded
+              : []),
+          ].filter((value) => typeof value === "string"),
+          excluded: [],
+        },
+      },
+    ]
   })
   return chats.length ? chats : [fresh()]
 }
@@ -213,6 +257,33 @@ function MaskedText({ text, vault }: { text: string; vault: Vault }) {
   )
 }
 
+function prepareDraft(chat: Conversation, detect?: NameDetector) {
+  const privacy = {
+    ...chat.privacy,
+    reservedTags: turnPlaceholders(chat.turns),
+  }
+  const message = mask(chat.draft, chat.vault, privacy, detect)
+  const attached = chat.attachment?.text
+    ? mask(chat.attachment.text, message.vault, privacy, detect)
+    : null
+  const tags = new Set([...message.detected, ...(attached?.detected ?? [])])
+  const types: Record<string, number> = { ...chat.image?.types }
+  for (const tag of tags) {
+    const type = placeholderKind(tag)
+    types[type] = (types[type] ?? 0) + 1
+  }
+  return {
+    message: message.masked,
+    ranges: message.ranges,
+    attachment: attached?.masked,
+    vault: attached?.vault ?? message.vault,
+    entries: new Map([...message.entries, ...(attached?.entries ?? [])]),
+    count: Object.values(types).reduce((total, value) => total + value, 0),
+    types,
+    uncertain: message.uncertain || Boolean(attached?.uncertain),
+  }
+}
+
 export default function App() {
   const [chats, setChats] = useState<Conversation[]>(savedChats)
   const [historyEnabled, setHistoryEnabled] = useState(
@@ -264,34 +335,48 @@ export default function App() {
   const [reading, setReading] = useState<string | null>(null)
   const draftPreview = useRef<HTMLElement>(null)
   const draftPreviewTrigger = useRef<HTMLButtonElement>(null)
+  const nameModel = useNameModel()
+  const nameDetector =
+    nameModel.state === "ready" ? nameModel.detect : undefined
+  const [sendBlock, setSendBlock] = useState<{
+    chatId: string
+    message: string
+  }>()
   const guide = useAttachmentDialog(importFile)
   const readingHere = reading === chat.id
-  const hasAttachment = Boolean(chat.attachment)
+  const hasAttachment = Boolean(chat.attachment || chat.image)
   const hasDraft = Boolean(chat.draft || hasAttachment)
-  const canSend =
-    !readingHere && Boolean(chat.draft.trim() || chat.attachment?.text.trim())
   const hasTextDraft = Boolean(chat.draft.trim())
-  const proposal = useMemo(() => {
-    const message = mask(chat.draft, chat.vault, false, chat.privacy)
-    const attached = chat.attachment?.text
-      ? mask(chat.attachment.text, message.vault, true, chat.privacy)
-      : null
-    const tags = new Set([...message.detected, ...(attached?.detected ?? [])])
-    const types: Record<string, number> = {}
-    for (const tag of tags) {
-      const type = placeholderKind(tag)
-      types[type] = (types[type] ?? 0) + 1
+  const scan = useMemo(() => {
+    try {
+      if (!nameDetector) throw new Error("Name model unavailable.")
+      return { proposal: prepareDraft(chat, nameDetector), failed: false }
+    } catch {
+      return {
+        proposal: prepareDraft({
+          ...chat,
+          draft: "",
+          attachment: undefined,
+          image: undefined,
+        }),
+        failed: true,
+      }
     }
-    return {
-      message: message.masked,
-      ranges: message.ranges,
-      attachment: attached?.masked,
-      vault: attached?.vault ?? message.vault,
-      entries: new Map([...message.entries, ...(attached?.entries ?? [])]),
-      count: tags.size,
-      types,
-    }
-  }, [chat.draft, chat.attachment, chat.vault, chat.privacy])
+  }, [chat, nameDetector])
+  const { proposal } = scan
+  const scanBlock = readingHere
+    ? "Scanning the attachment on this device…"
+    : nameModel.state === "loading"
+      ? "Loading the on-device name model. Sending is blocked."
+      : nameModel.state === "failed"
+        ? "The on-device name model failed to load. Sending is blocked."
+        : chat.attachmentError
+          ? "The attachment scan failed. Remove the failed attachment before sending."
+          : scan.failed
+            ? "The privacy scan failed. Edit the draft and try again."
+            : ""
+  const requiresReview =
+    hasAttachment || chat.privacy.mode === "strict" || proposal.uncertain
   const latest = chat.turns.at(-1)
   const maskCount = [...proposal.vault.keys()].filter(
     (tag) => placeholderKind(tag) !== "TEXT"
@@ -308,6 +393,7 @@ export default function App() {
         item.turns.length ||
         item.draft ||
         item.attachment ||
+        item.image ||
         item.id === reading
     )
   const configuredConnection =
@@ -321,6 +407,11 @@ export default function App() {
   const liveModel = Boolean(
     configuredConnection || (activeModel === "server" && provider?.ready)
   )
+  const canSend =
+    !scanBlock &&
+    Boolean(hasTextDraft || chat.attachment?.text.trim() || chat.image) &&
+    chat.image?.quality.level !== "retake" &&
+    (!chat.image || liveModel)
   const label =
     configuredConnection?.model ??
     (activeModel === "server" && provider?.ready
@@ -328,23 +419,32 @@ export default function App() {
       : "Local demo")
 
   useEffect(() => {
-    if (!historyEnabled) return
-    const stored = chats
-      .filter((item) => item.turns.length)
-      .map(({ id, turns, vault, privacy }) => ({
-        id,
-        turns,
-        vault: [...vault],
-        privacy,
-      }))
-    if (!writeDevice(chatsKey, stored.length ? stored : undefined)) {
+    if (Array.isArray(readDevice<unknown>(chatsKey, undefined)))
+      writeDevice(chatsKey, undefined)
+  }, [])
+
+  useEffect(() => {
+    if (!historyEnabled || !nameDetector) return
+    let saved = false
+    try {
+      const stored = chats
+        .filter((chat) => chat.turns.length)
+        .map((chat) => snapshotHistory(chat, nameDetector))
+      saved = writeDevice(
+        chatsKey,
+        stored.length ? { version: 2, chats: stored } : undefined
+      )
+    } catch {
+      // Do not write an unsanitized fallback if masking fails.
+    }
+    if (!saved) {
       const timeout = window.setTimeout(
         () => setHistoryNotice("Browser storage could not save chat history."),
         0
       )
       return () => window.clearTimeout(timeout)
     }
-  }, [chats, historyEnabled])
+  }, [chats, historyEnabled, nameDetector])
 
   function changeHistory(value: boolean) {
     const persisted = writeDevice(historyKey, value ? true : undefined)
@@ -410,6 +510,7 @@ export default function App() {
     setChats((all) => all.map((c) => (c.id === id ? change(c) : c)))
   }
   function draft(text: string) {
+    setSendBlock(undefined)
     update(chat.id, (c) => ({ ...c, draft: text }))
   }
   async function importFile(file: File) {
@@ -418,8 +519,22 @@ export default function App() {
     setReading(id)
     update(id, (c) => ({ ...c, attachmentError: undefined }))
     try {
-      const attachment = await readAttachment(file)
-      update(id, (c) => ({ ...c, attachment }))
+      if (isImageFile(file)) {
+        if (!nameDetector)
+          throw new Error(
+            "Wait for the local name model before scanning an image."
+          )
+        const { scanImage } = await import("./attachments/imageMasking")
+        const image = await scanImage(
+          file,
+          { ...chat.privacy, excluded: [] },
+          nameDetector
+        )
+        update(id, (c) => ({ ...c, image, attachment: undefined }))
+      } else {
+        const attachment = await readAttachment(file)
+        update(id, (c) => ({ ...c, attachment, image: undefined }))
+      }
       setAttachmentReviewChat((open) => open ?? id)
       setIntro(false)
     } catch (error) {
@@ -435,8 +550,14 @@ export default function App() {
     }
   }
   function changeAttachment(text: string) {
+    setSendBlock(undefined)
     update(chat.id, (c) =>
       c.attachment ? { ...c, attachment: { ...c.attachment, text } } : c
+    )
+  }
+  function changeImageBoxes(boxes: Box[]) {
+    update(chat.id, (c) =>
+      c.image ? { ...c, image: { ...c.image, boxes } } : c
     )
   }
   function openAttachmentReview() {
@@ -449,7 +570,7 @@ export default function App() {
     )
   }
   function submitDraft() {
-    if (hasAttachment) openAttachmentReview()
+    if (requiresReview) openAttachmentReview()
     else void send()
   }
   function openPreviewFromPrivacy() {
@@ -498,9 +619,10 @@ export default function App() {
         !c.turns.length &&
         !c.draft &&
         !c.attachment &&
+        !c.image &&
         !c.privacy.manual.length &&
         !c.privacy.excluded.length &&
-        c.privacy.mode === "standard" &&
+        c.privacy.mode === "balanced" &&
         c.id !== reading
     )
     if (blank >= 0) select(blank)
@@ -510,36 +632,79 @@ export default function App() {
     }
     input.current?.focus()
   }
-  async function send(fromReview = false) {
+  async function send(fromReview = false, imageData?: string) {
     if (
       controller.current ||
       guide.request ||
-      (hasAttachment && !fromReview) ||
+      (requiresReview && !fromReview) ||
+      Boolean(chat.image) !== Boolean(imageData) ||
       !canSend
     )
       return
+    const live = liveModel
+    let transitVault = proposal.vault
+    let history: { role: string; content: string }[]
+    try {
+      const historyPrivacy = historyMaskSettings(
+        chat.privacy,
+        proposal.vault,
+        turnPlaceholders(chat.turns)
+      )
+      history = live
+        ? chat.turns.slice(-49).flatMap((turn) => {
+            if (turn.state !== "complete" || turn.demo) return []
+            const user = mask(
+              messageWithAttachment(turn.user, turn.attachment?.text),
+              transitVault,
+              historyPrivacy,
+              nameDetector,
+              true
+            )
+            const assistant = mask(
+              turn.answer,
+              user.vault,
+              historyPrivacy,
+              nameDetector,
+              true
+            )
+            if (
+              user.uncertain ||
+              assistant.uncertain ||
+              !user.masked.trim() ||
+              !assistant.masked.trim()
+            )
+              return []
+            transitVault = assistant.vault
+            return [
+              { role: "user", content: user.masked },
+              { role: "assistant", content: assistant.masked },
+            ]
+          })
+        : []
+    } catch {
+      setSendBlock({
+        chatId: chat.id,
+        message:
+          "Could not scan the conversation context safely. Sending is blocked.",
+      })
+      return
+    }
+    setSendBlock(undefined)
     setAttachmentReviewChat(null)
     draftPreview.current?.hidePopover()
-    const live = liveModel
     setSelectedMessage(null)
     setInspectedTurn(null)
     const abort = new AbortController()
     controller.current = abort
     setBusy(true)
     setIntro(false)
-    input.current?.focus({ preventScroll: true })
+    if (fromReview)
+      requestAnimationFrame(() => input.current?.focus({ preventScroll: true }))
+    else input.current?.focus({ preventScroll: true })
     const id = chat.id
-    const history = chat.turns
-      .filter((t) => t.state === "complete" && !t.demo)
-      .flatMap((t) => [
-        {
-          role: "user",
-          content: messageWithAttachment(t.user, t.attachment?.text),
-        },
-        { role: "assistant", content: t.answer },
-      ])
     const part: Turn = {
       user: proposal.message,
+      image: imageData,
       attachment:
         chat.attachment && proposal.attachment
           ? { name: chat.attachment.name, text: proposal.attachment }
@@ -555,8 +720,9 @@ export default function App() {
       ...c,
       draft: "",
       attachment: undefined,
+      image: undefined,
       attachmentError: undefined,
-      vault: proposal.vault,
+      vault: transitVault,
       turns: [...c.turns, part],
     }))
     function revise(patch: Partial<Turn>) {
@@ -571,7 +737,14 @@ export default function App() {
       const payload = messageWithAttachment(part.user, part.attachment?.text)
       const answer = live
         ? await streamChat(
-            [...history, { role: "user", content: payload }],
+            [
+              ...history,
+              {
+                role: "user",
+                content: payload || "Describe the masked image.",
+                ...(imageData ? { image: imageData } : {}),
+              },
+            ],
             abort.signal,
             (answer) => revise({ answer }),
             configuredConnection &&
@@ -606,6 +779,7 @@ export default function App() {
     update(chat.id, (c) => ({
       ...c,
       draft: restore(turn.user, chat.vault),
+      image: undefined,
       attachment: turn.attachment
         ? {
             ...turn.attachment,
@@ -878,6 +1052,13 @@ export default function App() {
                       data-latest={t === latest || undefined}
                     >
                       <div className="user-msg">
+                        {t.image && (
+                          <img
+                            className="sent-masked-image"
+                            src={t.image}
+                            alt="Masked image sent with this message"
+                          />
+                        )}
                         {t.attachment && (
                           <span className="sent-attachment">
                             <PaperclipIcon /> {t.attachment.name}
@@ -996,11 +1177,9 @@ export default function App() {
                           hasText={Boolean(t.answer)}
                           restored={
                             Boolean(t.answer) &&
-                            replyParts(
-                              t.answer,
-                              chat.vault,
-                              t.state === "pending"
-                            ).some((part) => part.tag)
+                            replyParts(t.answer, chat.vault).some(
+                              (part) => part.tag
+                            )
                           }
                           demo={t.demo}
                           state={t.state}
@@ -1008,11 +1187,7 @@ export default function App() {
                         />
                         <p className="answer">
                           {t.answer ? (
-                            <RestoredReply
-                              text={t.answer}
-                              vault={chat.vault}
-                              streaming={t.state === "pending"}
-                            />
+                            <RestoredReply text={t.answer} vault={chat.vault} />
                           ) : null}
                         </p>
                         {t.error && (
@@ -1069,14 +1244,14 @@ export default function App() {
                 onChange={draft}
                 onSend={submitDraft}
               />
-              {chat.attachment && (
+              {(chat.attachment || chat.image) && (
                 <div className="attachment-chip">
                   <PaperclipIcon />
                   <span
                     className="attachment-chip-name"
-                    title={chat.attachment.name}
+                    title={chat.attachment?.name ?? chat.image?.name}
                   >
-                    {chat.attachment.name}
+                    {chat.attachment?.name ?? chat.image?.name}
                   </span>
                   <button
                     ref={attachmentReviewTrigger}
@@ -1094,7 +1269,11 @@ export default function App() {
                     aria-label="Remove attachment"
                     title="Remove attachment"
                     onClick={() =>
-                      update(chat.id, (c) => ({ ...c, attachment: undefined }))
+                      update(chat.id, (c) => ({
+                        ...c,
+                        attachment: undefined,
+                        image: undefined,
+                      }))
                     }
                   >
                     <XIcon />
@@ -1176,14 +1355,19 @@ export default function App() {
                       className="submit"
                       disabled={!canSend}
                       aria-label={
-                        hasAttachment ? "Review before sending" : "Send message"
+                        requiresReview
+                          ? "Review before sending"
+                          : "Send message"
                       }
                       title={
-                        hasAttachment ? "Review before sending" : "Send message"
+                        scanBlock ||
+                        (requiresReview
+                          ? "Review before sending"
+                          : "Send message")
                       }
-                      aria-haspopup={hasAttachment ? "dialog" : undefined}
+                      aria-haspopup={requiresReview ? "dialog" : undefined}
                     >
-                      {hasAttachment ? <FileTextIcon /> : <ArrowUpIcon />}
+                      {requiresReview ? <FileTextIcon /> : <ArrowUpIcon />}
                     </button>
                   )}
                 </div>
@@ -1253,13 +1437,36 @@ export default function App() {
                 <span className="support-guide-link">{guideLink}</span>
               </div>
             )}
-            <p className="attachment-help" role="status">
-              {readingHere ? "Reading file on this device…" : ""}
-            </p>
-            {chat.attachmentError && (
+            {(hasDraft || readingHere) && scanBlock && (
+              <div className="attachment-help" role="status">
+                {scanBlock}{" "}
+                {nameModel.state === "failed" && (
+                  <button type="button" onClick={nameModel.retry}>
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
+            {sendBlock?.chatId === chat.id && (
               <p className="attachment-error" role="alert">
-                {chat.attachmentError}
+                {sendBlock.message}
               </p>
+            )}
+            {chat.attachmentError && (
+              <div className="attachment-error" role="alert">
+                {chat.attachmentError}{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    update(chat.id, (c) => ({
+                      ...c,
+                      attachmentError: undefined,
+                    }))
+                  }
+                >
+                  Discard failed attachment
+                </button>
+              </div>
             )}
             {!latest && !hasAttachment && (
               <div className="suggestions" aria-label="Example prompts">
@@ -1327,7 +1534,7 @@ export default function App() {
             proposal.vault.size ||
             chat.privacy.manual.length ||
             chat.privacy.excluded.length ||
-            chat.privacy.mode !== "standard"
+            chat.privacy.mode !== "balanced"
           )
         }
       />
@@ -1340,9 +1547,9 @@ export default function App() {
       )}
       {!guide.request &&
         attachmentReviewChat === chat.id &&
-        chat.attachment && (
+        (hasDraft || chat.attachmentError) && (
           <DialogLoadBoundary
-            label="Document review"
+            label="Masking review"
             onDismiss={dismissAttachmentReview}
           >
             <Suspense
@@ -1352,28 +1559,63 @@ export default function App() {
                 </span>
               }
             >
-              <AttachmentReview
-                attachment={chat.attachment}
-                masked={
-                  <MaskedText
-                    text={
-                      messageWithAttachment(
-                        proposal.message,
-                        proposal.attachment
-                      ) || "Add document text or write a message to preview it."
-                    }
-                    vault={proposal.vault}
-                  />
-                }
-                original={messageWithAttachment(
-                  chat.draft,
-                  chat.attachment.text
-                )}
-                sendDisabled={busy || !canSend}
-                onEdit={changeAttachment}
-                onDismiss={dismissAttachmentReview}
-                onSend={() => void send(true)}
-              />
+              {chat.image ? (
+                <ImageReview
+                  image={chat.image}
+                  caption={
+                    <MaskedText
+                      text={proposal.message}
+                      vault={proposal.vault}
+                    />
+                  }
+                  blocked={
+                    scanBlock ||
+                    (!chat.image.isId && chat.image.mode !== chat.privacy.mode
+                      ? "Privacy mode changed. Attach the image again to scan in this mode."
+                      : "") ||
+                    (!liveModel
+                      ? "Connect a vision-capable model to send the masked image."
+                      : "") ||
+                    (sendBlock?.chatId === chat.id ? sendBlock.message : "")
+                  }
+                  onBoxes={changeImageBoxes}
+                  onDismiss={dismissAttachmentReview}
+                  onSend={(jpeg) => void send(true, jpeg)}
+                />
+              ) : (
+                <AttachmentReview
+                  attachment={chat.attachment}
+                  masked={
+                    <MaskedText
+                      text={
+                        messageWithAttachment(
+                          proposal.message,
+                          proposal.attachment
+                        ) ||
+                        "Add document text or write a message to preview it."
+                      }
+                      vault={proposal.vault}
+                    />
+                  }
+                  original={messageWithAttachment(
+                    chat.draft,
+                    chat.attachment?.text
+                  )}
+                  sendDisabled={busy || !canSend}
+                  reviewReason={
+                    scanBlock ||
+                    (sendBlock?.chatId === chat.id ? sendBlock.message : "") ||
+                    (proposal.uncertain
+                      ? "Some detections are uncertain. Check the masked preview before sending."
+                      : chat.privacy.mode === "strict"
+                        ? "Strict mode requires review before every send."
+                        : undefined)
+                  }
+                  onEdit={changeAttachment}
+                  onDismiss={dismissAttachmentReview}
+                  onSend={() => void send(true)}
+                />
+              )}
             </Suspense>
           </DialogLoadBoundary>
         )}

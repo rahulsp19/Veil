@@ -301,22 +301,21 @@ export function PrivacyPanel({
                 id="chat-privacy-mode"
                 value={mode}
                 aria-describedby="privacy-mode-description"
-                onChange={(event) =>
-                  onMode(
-                    event.target.value === "expanded" ? "expanded" : "standard"
-                  )
-                }
+                onChange={(event) => onMode(event.target.value as PrivacyMode)}
               >
-                <option value="standard">Standard</option>
-                <option value="expanded">Expanded</option>
+                <option value="basic">Basic</option>
+                <option value="balanced">Balanced</option>
+                <option value="strict">Strict</option>
               </select>
               <CaretDownIcon aria-hidden="true" />
             </span>
           </div>
           <p id="privacy-mode-description">
-            {mode === "expanded"
-              ? "Also masks labeled personal details in typed messages."
-              : "Masks common identifiers and labeled document fields."}
+            {mode === "basic"
+              ? "Supported IDs, financial details, secrets, email addresses and phone numbers."
+              : mode === "strict"
+                ? "Balanced plus gender and other detected dates. Review always opens before sending."
+                : "Basic plus names, addresses and birth dates."}
           </p>
         </section>
         <details className="privacy-manual">
@@ -466,9 +465,9 @@ export function PrivacyPanel({
               details back on your device.
             </p>
             <p>
-              Original values stay on your device and are cleared when the
-              session ends. Detection can miss things, so check what the AI will
-              receive.
+              Restoration values stay in this tab until it closes or reloads.
+              Saved chats use placeholders. Detection can miss things, so check
+              what the AI will receive.
             </p>
           </section>
         )}

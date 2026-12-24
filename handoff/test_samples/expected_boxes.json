@@ -1,0 +1,427 @@
+[
+  {
+    "file": "01_aadhaar_clear_aadhaar_0145.png",
+    "document_type": "aadhaar",
+    "image_type": "clear",
+    "width": 1000,
+    "height": 630,
+    "expected_boxes": [
+      {
+        "class_id": 7,
+        "class_name": "face",
+        "bbox_xyxy": [
+          36.0,
+          123.25,
+          220.0,
+          341.25
+        ]
+      },
+      {
+        "class_id": 1,
+        "class_name": "name",
+        "bbox_xyxy": [
+          246.0,
+          125.25,
+          489.09,
+          186.5
+        ]
+      },
+      {
+        "class_id": 3,
+        "class_name": "date_of_birth",
+        "bbox_xyxy": [
+          389.89,
+          195.5,
+          496.11,
+          220.5
+        ]
+      },
+      {
+        "class_id": 4,
+        "class_name": "gender",
+        "bbox_xyxy": [
+          374.23,
+          227.5,
+          487.28,
+          252.5
+        ]
+      },
+      {
+        "class_id": 5,
+        "class_name": "address",
+        "bbox_xyxy": [
+          246.0,
+          284.11,
+          555.42,
+          306.72
+        ]
+      },
+      {
+        "class_id": 6,
+        "class_name": "mobile",
+        "bbox_xyxy": [
+          380.27,
+          315.72,
+          493.69,
+          337.72
+        ]
+      },
+      {
+        "class_id": 8,
+        "class_name": "qr_code",
+        "bbox_xyxy": [
+          798.0,
+          151.25,
+          962.0,
+          315.25
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "id_number",
+        "bbox_xyxy": [
+          280.83,
+          492.0,
+          719.16,
+          554.0
+        ]
+      }
+    ]
+  },
+  {
+    "file": "02_pan_clear_pan_0145.png",
+    "document_type": "pan",
+    "image_type": "clear",
+    "width": 1000,
+    "height": 630,
+    "expected_boxes": [
+      {
+        "class_id": 1,
+        "class_name": "name",
+        "bbox_xyxy": [
+          38.0,
+          142.0,
+          203.06,
+          170.8
+        ]
+      },
+      {
+        "class_id": 2,
+        "class_name": "father_name",
+        "bbox_xyxy": [
+          38.0,
+          203.8,
+          207.61,
+          230.19
+        ]
+      },
+      {
+        "class_id": 3,
+        "class_name": "date_of_birth",
+        "bbox_xyxy": [
+          38.0,
+          263.19,
+          158.78,
+          292.19
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "id_number",
+        "bbox_xyxy": [
+          38.0,
+          333.19,
+          326.66,
+          379.19
+        ]
+      },
+      {
+        "class_id": 9,
+        "class_name": "signature",
+        "bbox_xyxy": [
+          38.0,
+          485.0,
+          288.0,
+          547.0
+        ]
+      },
+      {
+        "class_id": 8,
+        "class_name": "qr_code",
+        "bbox_xyxy": [
+          796.0,
+          123.0,
+          948.0,
+          275.0
+        ]
+      },
+      {
+        "class_id": 7,
+        "class_name": "face",
+        "bbox_xyxy": [
+          788.0,
+          379.0,
+          956.0,
+          575.0
+        ]
+      }
+    ]
+  },
+  {
+    "file": "03_aadhaar_tilted_aadhaar_0153.png",
+    "document_type": "aadhaar",
+    "image_type": "tilted",
+    "width": 1240,
+    "height": 860,
+    "expected_boxes": [
+      {
+        "class_id": 7,
+        "class_name": "face",
+        "bbox_xyxy": [
+          288.35,
+          264.43,
+          446.08,
+          420.7
+        ]
+      },
+      {
+        "class_id": 1,
+        "class_name": "name",
+        "bbox_xyxy": [
+          457.47,
+          270.35,
+          647.17,
+          316.66
+        ]
+      },
+      {
+        "class_id": 3,
+        "class_name": "date_of_birth",
+        "bbox_xyxy": [
+          553.76,
+          319.7,
+          627.88,
+          339.25
+        ]
+      },
+      {
+        "class_id": 4,
+        "class_name": "gender",
+        "bbox_xyxy": [
+          540.96,
+          341.29,
+          643.9,
+          362.28
+        ]
+      },
+      {
+        "class_id": 5,
+        "class_name": "address",
+        "bbox_xyxy": [
+          440.9,
+          378.59,
+          635.48,
+          432.92
+        ]
+      },
+      {
+        "class_id": 6,
+        "class_name": "mobile",
+        "bbox_xyxy": [
+          537.14,
+          436.74,
+          621.99,
+          456.88
+        ]
+      },
+      {
+        "class_id": 8,
+        "class_name": "qr_code",
+        "bbox_xyxy": [
+          831.84,
+          299.46,
+          961.0,
+          418.84
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "id_number",
+        "bbox_xyxy": [
+          443.99,
+          546.36,
+          797.98,
+          614.67
+        ]
+      }
+    ]
+  },
+  {
+    "file": "04_pan_rotated_pan_0157.png",
+    "document_type": "pan",
+    "image_type": "rotated",
+    "width": 860,
+    "height": 1240,
+    "expected_boxes": [
+      {
+        "class_id": 1,
+        "class_name": "name",
+        "bbox_xyxy": [
+          289.77,
+          812.75,
+          314.12,
+          1008.73
+        ]
+      },
+      {
+        "class_id": 2,
+        "class_name": "father_name",
+        "bbox_xyxy": [
+          342.03,
+          860.79,
+          364.35,
+          1008.73
+        ]
+      },
+      {
+        "class_id": 3,
+        "class_name": "date_of_birth",
+        "bbox_xyxy": [
+          392.25,
+          910.6,
+          416.78,
+          1008.73
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "id_number",
+        "bbox_xyxy": [
+          451.45,
+          782.45,
+          490.36,
+          1008.73
+        ]
+      },
+      {
+        "class_id": 9,
+        "class_name": "signature",
+        "bbox_xyxy": [
+          579.84,
+          797.31,
+          632.27,
+          1008.73
+        ]
+      },
+      {
+        "class_id": 8,
+        "class_name": "qr_code",
+        "bbox_xyxy": [
+          273.7,
+          239.14,
+          402.24,
+          367.69
+        ]
+      },
+      {
+        "class_id": 7,
+        "class_name": "face",
+        "bbox_xyxy": [
+          490.2,
+          232.38,
+          655.95,
+          374.46
+        ]
+      }
+    ]
+  },
+  {
+    "file": "05_aadhaar_partially_covered_aadhaar_0177.png",
+    "document_type": "aadhaar",
+    "image_type": "partially_covered",
+    "width": 1240,
+    "height": 860,
+    "expected_boxes": [
+      {
+        "class_id": 7,
+        "class_name": "face",
+        "bbox_xyxy": [
+          228.01,
+          278.21,
+          383.15,
+          462.02
+        ]
+      },
+      {
+        "class_id": 1,
+        "class_name": "name",
+        "bbox_xyxy": [
+          405.07,
+          279.9,
+          642.32,
+          331.54
+        ]
+      },
+      {
+        "class_id": 3,
+        "class_name": "date_of_birth",
+        "bbox_xyxy": [
+          526.39,
+          339.13,
+          619.4,
+          360.21
+        ]
+      },
+      {
+        "class_id": 4,
+        "class_name": "gender",
+        "bbox_xyxy": [
+          513.19,
+          366.11,
+          636.34,
+          387.19
+        ]
+      },
+      {
+        "class_id": 5,
+        "class_name": "address",
+        "bbox_xyxy": [
+          405.07,
+          413.84,
+          672.19,
+          432.9
+        ]
+      },
+      {
+        "class_id": 6,
+        "class_name": "mobile",
+        "bbox_xyxy": [
+          518.28,
+          440.49,
+          613.91,
+          459.04
+        ]
+      },
+      {
+        "class_id": 8,
+        "class_name": "qr_code",
+        "bbox_xyxy": [
+          870.49,
+          301.82,
+          1008.76,
+          440.1
+        ]
+      },
+      {
+        "class_id": 0,
+        "class_name": "id_number",
+        "bbox_xyxy": [
+          434.43,
+          589.12,
+          804.01,
+          641.4
+        ]
+      }
+    ]
+  }
+]

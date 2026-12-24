@@ -1,6 +1,7 @@
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url"
 
-export const attachmentTypes = ".pdf,.txt,.md"
+export const attachmentTypes = ".pdf,.txt,.md,.png,.jpg,.jpeg,.webp"
+export const isImageFile = (file: File) => /\.(png|jpe?g|webp)$/i.test(file.name)
 export const maxDocumentLength = 16000
 
 const maxBytes = 10 * 1024 * 1024

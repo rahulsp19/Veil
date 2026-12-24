@@ -1,12 +1,15 @@
 export type Vault = Map<string, string>
-export type PrivacyMode = "standard" | "expanded"
+export type PrivacyMode = "basic" | "balanced" | "strict"
 export type MaskSettings = {
   mode: PrivacyMode
   manual: readonly string[]
   excluded: readonly string[]
+  reservedTags?: ReadonlySet<string>
 }
 
-type Match = { start: number; end: number; kind: string }
+export type Match = { start: number; end: number; kind: string }
+export type NameScan = { matches: Match[]; uncertain: boolean }
+export type NameDetector = (text: string) => NameScan
 export type MaskRange = { start: number; end: number; tag: string }
 export type MaskedValue = { tag: string; value: string; kind: string }
 
@@ -17,7 +20,20 @@ const correctableKinds = new Set([
   "EMAIL",
   "PHONE",
 ])
-const ordinaryFields = new Set(["NAME", "GENDER", "ADDRESS", "DOB", "DATE"])
+const balancedFields = new Set(["NAME", "ADDRESS", "DOB"])
+const strictFields = new Set(["GENDER", "DATE"])
+
+export function normalizeMode(mode: unknown): PrivacyMode {
+  if (mode === "basic") return "basic"
+  if (mode === "strict" || mode === "expanded") return "strict"
+  return "balanced"
+}
+
+function enabled(kind: string, mode: PrivacyMode) {
+  if (strictFields.has(kind)) return mode === "strict"
+  if (balancedFields.has(kind)) return mode !== "basic"
+  return true
+}
 
 export function canCorrect({ kind, value }: MaskedValue) {
   if (!correctableKinds.has(kind)) return false
@@ -30,21 +46,80 @@ export function placeholderKind(tag: string) {
   return tag.slice(1, tag.lastIndexOf("_"))
 }
 
-const tagNames =
-  "EMAIL|PAN|PHONE|AADHAAR|TEXT|NAME|DOB|GENDER|ADDRESS|ACCOUNT|IFSC|AMOUNT|CERTIFICATE|FOLIO|SHARES|PASSPORT|DATE|EMPID|SECRET|CUSTOM"
-const token = "\\[(?:" + tagNames + ")_\\d+\\]"
+const tagNames = [
+  "EMAIL",
+  "PAN",
+  "PHONE",
+  "AADHAAR",
+  "TEXT",
+  "NAME",
+  "DOB",
+  "GENDER",
+  "ADDRESS",
+  "ACCOUNT",
+  "IFSC",
+  "AMOUNT",
+  "CERTIFICATE",
+  "FOLIO",
+  "SHARES",
+  "PASSPORT",
+  "DATE",
+  "EMPID",
+  "SECRET",
+  "CUSTOM",
+]
+const token = "\\[(?:" + tagNames.join("|") + ")_\\d+\\]"
 const pattern =
   token +
   "|" +
   /[\w.!#$%&'*+\-/=?^_`{|}~]+@[\w-]+(?:\.[\w-]+)+|\b[A-Z]{5}\d{4}[A-Z]\b|(?<!\d)[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)|(?<!\d)(?:\+91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/
     .source
 const placeholder = new RegExp("(" + token + ")")
+export function collectPlaceholders(texts: readonly string[]) {
+  const tags = new RegExp(token, "g")
+  return new Set(texts.flatMap((text) => text.match(tags) ?? []))
+}
+const protectedPatterns: [string, RegExp][] = [
+  [
+    "SECRET",
+    /\b(?:sk-(?:proj-|ant-|live-|svcacct-)?|gsk_|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{12,}|\bAIza[A-Za-z0-9_-]{35}\b|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+  ],
+  [
+    "SECRET",
+    /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )*PRIVATE KEY-----|$)/g,
+  ],
+  ["IFSC", /\b[A-Z]{4}0[A-Z0-9]{6}\b/gi],
+  ["ACCOUNT", /(?<!\d)(?:\d[ -]?){12,18}\d(?![ -]?\d)/g],
+]
+const addressPattern =
+  /(?<![\w/])\d{1,6}[A-Za-z]?\s+(?:[\p{L}][\p{L}\p{M}.'-]*\s+){1,6}(?:Road|Rd\.?|Street|St\.?|Avenue|Ave\.?|Lane|Drive|Boulevard|Way|Nagar|Sector|Marg)\b/giu
+const datePattern =
+  /\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})\b/gi
+
+function validCard(value: string) {
+  const digits = value.replace(/\D/g, "")
+  if (/^(\d)\1+$/.test(digits)) return false
+  return (
+    [...digits].reverse().reduce((total, digit, index) => {
+      const score = Number(digit) * (index % 2 ? 2 : 1)
+      return total + (score > 9 ? score - 9 : score)
+    }, 0) %
+      10 ===
+    0
+  )
+}
 
 const labels: Record<string, string> = {
   name: "NAME",
   "full name": "NAME",
   "father's name": "NAME",
   "father’s name": "NAME",
+  email: "EMAIL",
+  "email address": "EMAIL",
+  phone: "PHONE",
+  "phone number": "PHONE",
+  mobile: "PHONE",
+  "mobile number": "PHONE",
   dob: "DOB",
   "date of birth": "DOB",
   gender: "GENDER",
@@ -56,6 +131,7 @@ const labels: Record<string, string> = {
   "pan number": "PAN",
   "account no": "ACCOUNT",
   "account number": "ACCOUNT",
+  iban: "ACCOUNT",
   ifsc: "IFSC",
   "ifsc code": "IFSC",
   balance: "AMOUNT",
@@ -79,6 +155,8 @@ const labels: Record<string, string> = {
   otp: "SECRET",
   "api key": "SECRET",
   "access token": "SECRET",
+  "client secret": "SECRET",
+  "bearer token": "SECRET",
   "secret key": "SECRET",
   cvv: "SECRET",
 }
@@ -109,9 +187,11 @@ function kindOf(value: string) {
 export function mask(
   text: string,
   previous: Vault,
-  document = false,
-  settings?: MaskSettings
+  settings?: MaskSettings,
+  nameDetector?: NameDetector,
+  preservePlaceholders = false
 ) {
+  const mode = normalizeMode(settings?.mode)
   const vault = new Map(previous)
   const inverse = new Map(
     [...vault].map(([tag, value]) => [placeholderKind(tag) + "\0" + value, tag])
@@ -120,6 +200,8 @@ export function mask(
   const detected = new Set<string>()
   const entries = new Map<string, MaskedValue>()
   const ranges: MaskRange[] = []
+  const nameExclusions: { start: number; end: number }[] = []
+  let uncertain = false
 
   function overlaps(start: number, end: number) {
     return matches.some((match) => match.start < end && match.end > start)
@@ -128,17 +210,97 @@ export function mask(
   for (const field of text.matchAll(new RegExp(fieldPattern, "gim"))) {
     const [, prefix, label, raw] = field
     const kind = labels[label.toLowerCase().replace(/\.$/, "")]
-    if (!document && settings?.mode !== "expanded" && ordinaryFields.has(kind))
-      continue
     const start = field.index + prefix.length
     const end = start + raw.trimEnd().length
-    if (end > start) matches.push({ start, end, kind })
+    nameExclusions.push({
+      start: field.index,
+      end: enabled(kind, mode) ? start : end,
+    })
+    if (!enabled(kind, mode)) continue
+    if (preservePlaceholders && new RegExp("^" + token + "$").test(raw.trim()))
+      continue
+    if (end > start) {
+      matches.push({ start, end, kind })
+      if (kind === "EMAIL" && !/\S+@\S+\.\S+/.test(raw)) uncertain = true
+      if (kind === "PHONE" && !/\d{7,15}/.test(raw.replace(/\D/g, "")))
+        uncertain = true
+    }
+  }
+  for (const [kind, regex] of protectedPatterns) {
+    for (const match of text.matchAll(regex)) {
+      const start = match.index
+      const end = start + match[0].length
+      if (kind === "ACCOUNT" && !validCard(match[0])) continue
+      // A protected value wins even if it crosses a less sensitive match.
+      let combinedStart = start
+      let combinedEnd = end
+      for (let i = matches.length - 1; i >= 0; i--) {
+        const prior = matches[i]
+        if (prior.end <= combinedStart || prior.start >= combinedEnd) continue
+        combinedStart = Math.min(prior.start, combinedStart)
+        combinedEnd = Math.max(prior.end, combinedEnd)
+        matches.splice(i, 1)
+      }
+      matches.push({ start: combinedStart, end: combinedEnd, kind })
+    }
   }
   for (const value of text.matchAll(new RegExp(pattern, "gi"))) {
     const start = value.index
     const end = start + value[0].length
-    if (!overlaps(start, end))
-      matches.push({ start, end, kind: kindOf(value[0]) })
+    const kind = kindOf(value[0])
+    if (
+      !(kind === "TEXT" && preservePlaceholders) &&
+      enabled(kind, mode) &&
+      !overlaps(start, end)
+    )
+      matches.push({ start, end, kind })
+  }
+  if (mode !== "basic") {
+    const birthDate = new RegExp(
+      "\\b(?:born(?:[ \\t]+on)?|date of birth|dob)[ \\t]*[:=]?[ \\t]*(" +
+        datePattern.source +
+        ")",
+      "gi"
+    )
+    for (const value of text.matchAll(birthDate)) {
+      const end = value.index + value[0].length
+      const start = end - value[1].length
+      if (!overlaps(start, end)) matches.push({ start, end, kind: "DOB" })
+    }
+    for (const [kind, regex] of [
+      ["ADDRESS", addressPattern],
+      ["DATE", datePattern],
+    ] as const) {
+      if (!enabled(kind, mode)) continue
+      for (const value of text.matchAll(regex)) {
+        const start = value.index
+        const end = start + value[0].length
+        if (!overlaps(start, end)) matches.push({ start, end, kind })
+      }
+    }
+  }
+  if (mode !== "basic" && nameDetector) {
+    // Preserve string offsets while keeping already classified tokens out of the name model.
+    const classified = [...nameExclusions, ...matches]
+    if (preservePlaceholders) {
+      for (const match of text.matchAll(new RegExp(token, "g")))
+        classified.push({
+          start: match.index,
+          end: match.index + match[0].length,
+        })
+    }
+    let modelInput = text
+    for (const { start, end } of classified) {
+      modelInput =
+        modelInput.slice(0, start) +
+        modelInput.slice(start, end).replace(/[^\r\n]/g, " ") +
+        modelInput.slice(end)
+    }
+    const names = nameDetector(modelInput)
+    uncertain ||= names.uncertain
+    for (const match of names.matches) {
+      if (!overlaps(match.start, match.end)) matches.push(match)
+    }
   }
 
   // A manual rule can extend an automatic match without exposing any part of it.
@@ -180,7 +342,11 @@ export function mask(
       let count = 0
       do {
         tag = "[" + kind + "_" + ++count + "]"
-      } while (vault.has(tag) || text.includes(tag))
+      } while (
+        vault.has(tag) ||
+        settings?.reservedTags?.has(tag) ||
+        text.includes(tag)
+      )
       vault.set(tag, value)
       inverse.set(key, tag)
     }
@@ -199,14 +365,24 @@ export function mask(
     detected,
     entries,
     ranges,
+    uncertain,
   }
 }
-export function replyParts(text: string, vault: Vault, streaming = false) {
-  const tail = streaming ? text.match(/\[[A-Z_0-9]*$/)?.[0] : undefined
-  const visible =
-    tail && [...vault.keys()].some((key) => key.startsWith(tail))
-      ? text.slice(0, -tail.length)
-      : text
+export function withoutPartialPlaceholder(text: string) {
+  const tail = text.match(/\[([A-Z0-9_]{0,32})$/)
+  if (!tail) return text
+  const stem = tail[1]
+  return tagNames.some(
+    (name) =>
+      (name + "_").startsWith(stem) ||
+      new RegExp("^" + name + "_\\d+$").test(stem)
+  )
+    ? text.slice(0, tail.index)
+    : text
+}
+
+export function replyParts(text: string, vault: Vault) {
+  const visible = withoutPartialPlaceholder(text)
   return visible.split(placeholder).map((part, index) => {
     const original = index % 2 === 1 ? vault.get(part) : undefined
     return original === undefined
