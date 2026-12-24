@@ -1,0 +1,64 @@
+{
+  "conf_thresh": 0.45,
+  "test_map50": 0.9694,
+  "test_map50_95": 0.8393,
+  "test_precision": 0.963,
+  "test_recall": 0.963,
+  "test_f1": 0.963,
+  "tp": 520,
+  "fp": 20,
+  "fn": 20,
+  "per_class_ap": {
+    "id_number": {
+      "ap50": 0.982,
+      "ap50_95": 0.8884
+    },
+    "name": {
+      "ap50": 0.965,
+      "ap50_95": 0.85
+    },
+    "father_name": {
+      "ap50": 0.9703,
+      "ap50_95": 0.8436
+    },
+    "date_of_birth": {
+      "ap50": 0.9299,
+      "ap50_95": 0.7693
+    },
+    "gender": {
+      "ap50": 0.9656,
+      "ap50_95": 0.7929
+    },
+    "address": {
+      "ap50": 0.9686,
+      "ap50_95": 0.7436
+    },
+    "mobile": {
+      "ap50": 0.9251,
+      "ap50_95": 0.7285
+    },
+    "face": {
+      "ap50": 1.0,
+      "ap50_95": 0.9946
+    },
+    "qr_code": {
+      "ap50": 0.9995,
+      "ap50_95": 0.991
+    },
+    "signature": {
+      "ap50": 0.988,
+      "ap50_95": 0.7913
+    }
+  },
+  "onnx_stats": {
+    "status": "PASS",
+    "onnx_size_mb": 14.69,
+    "opset": 17,
+    "max_logit_diff": 0.22018718719482422,
+    "max_box_diff": 0.054660797119140625,
+    "exact_class_match": "10/10",
+    "mean_matched_iou": 0.999998,
+    "avg_cpu_ms": 74.1
+  },
+  "test_failures_count": 15
+}

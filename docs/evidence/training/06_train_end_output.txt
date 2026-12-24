@@ -1,0 +1,17 @@
+========================================================================
+VEIL FIELD DETECTOR TRAINING — COMPLETE
+========================================================================
+Timestamp          : 2026-12-24 16:15:05
+Model / License    : ustc-community/dfine-nano-coco / Apache-2.0
+GPU / Batch size   : NVIDIA GeForce RTX 3050 Laptop GPU / batch=8
+Epochs completed   : 87 / 100 (stopped early: True)
+Best epoch         : 72
+Best val loss      : 1.2587
+Best val Precision : 0.9355 (@0.35 conf, IoU>=0.5)
+Best val Recall    : 0.9667 (@0.35 conf, IoU>=0.5)
+Best val mAP@0.5   : 0.9599
+Best val mAP50-95  : 0.8517
+Peak VRAM allocated: 1654.1 MiB
+Total training time: 1630.9s (27.18 min)
+Best checkpoint    : <local path redacted>\images\training\best_model
+========================================================================

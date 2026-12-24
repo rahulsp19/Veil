@@ -4,15 +4,13 @@ import { replyParts, type Vault } from "../privacy/privacy"
 export function RestoredReply({
   text,
   vault,
-  streaming,
 }: {
   text: string
   vault: Vault
-  streaming: boolean
 }) {
   const [inspected, setInspected] = useState<number | null>(null)
 
-  return replyParts(text, vault, streaming).map((part, index) => {
+  return replyParts(text, vault).map((part, index) => {
     if (!part.tag) return part.text
     const expanded = inspected === index
     return (

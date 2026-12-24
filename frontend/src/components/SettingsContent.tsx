@@ -65,7 +65,7 @@ function Chats({ controls }: { controls: SettingsControls }) {
         title="Chat History"
         description={
           controls.history
-            ? "Save chats and their restoration details in this browser."
+            ? "Save masked chats in this browser. Reopened chats show placeholders."
             : "Chats stay in memory for this session."
         }
       >
@@ -338,6 +338,9 @@ function ProviderSettings({
           />
           Remember on this device
         </label>
+        <p className="settings-description">
+          Remembering stores this key unencrypted on this device.
+        </p>
         <div className="settings-actions">
           <button
             type="button"
@@ -458,7 +461,7 @@ export function SettingsContent({
         />
         <Row
           title="Privacy"
-          description="Original files and restoration values stay on this device. A connected provider receives masked chat text. Provider policies apply to the text they receive. Chat History saves chats and restoration values in this browser when enabled."
+          description="Original files and restoration values stay in this tab. A connected provider receives masked chat text. The provider's policies apply to the text it receives. Chat History saves masked turns with placeholders."
         />
       </>
     )

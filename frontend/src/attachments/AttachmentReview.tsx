@@ -18,14 +18,16 @@ export default function AttachmentReview({
   masked,
   original,
   sendDisabled,
+  reviewReason,
   onEdit,
   onDismiss,
   onSend,
 }: {
-  attachment: Attachment
+  attachment?: Attachment
   masked: ReactNode
   original: string
   sendDisabled: boolean
+  reviewReason?: string
   onEdit: (text: string) => void
   onDismiss: () => void
   onSend: () => void
@@ -71,16 +73,20 @@ export default function AttachmentReview({
       }}
     >
       <header className="review-header">
-        <h2 id={id + "-title"}>Review attachment</h2>
-        <p title={attachment.name}>
-          <PaperclipIcon aria-hidden="true" />
-          <bdi>{attachment.name}</bdi>
-        </p>
+        <h2 id={id + "-title"}>
+          {attachment ? "Review attachment" : "Review masked message"}
+        </h2>
+        {attachment && (
+          <p title={attachment.name}>
+            <PaperclipIcon aria-hidden="true" />
+            <bdi>{attachment.name}</bdi>
+          </p>
+        )}
       </header>
       <div
         className="review-tabs"
         role="tablist"
-        aria-label="Attachment preview"
+        aria-label={attachment ? "Attachment preview" : "Message preview"}
       >
         {tabs.map(({ id: tab, label }) => (
           <button
@@ -122,6 +128,11 @@ export default function AttachmentReview({
         hidden={active !== "masked"}
       >
         <p className="review-note">{detectionNote}</p>
+        {reviewReason && (
+          <p className="review-note" role="status">
+            {reviewReason}
+          </p>
+        )}
         <p className="review-text">{masked}</p>
       </section>
       <section
@@ -132,7 +143,7 @@ export default function AttachmentReview({
         tabIndex={editing ? undefined : 0}
         hidden={active !== "original"}
       >
-        {editing ? (
+        {editing && attachment ? (
           <label className="review-editor">
             Extracted document text
             <textarea
@@ -151,10 +162,12 @@ export default function AttachmentReview({
         )}
       </section>
       <footer className="review-actions">
-        <button type="button" className="review-edit" onClick={toggleEditor}>
-          <PencilSimpleIcon aria-hidden="true" />
-          {editing ? "Done editing" : "Edit text"}
-        </button>
+        {attachment && (
+          <button type="button" className="review-edit" onClick={toggleEditor}>
+            <PencilSimpleIcon aria-hidden="true" />
+            {editing ? "Done editing" : "Edit text"}
+          </button>
+        )}
         <button type="button" onClick={onDismiss}>
           Close
         </button>
@@ -162,10 +175,7 @@ export default function AttachmentReview({
           type="button"
           className="review-send"
           disabled={sendDisabled}
-          onClick={() => {
-            dialog.current?.close()
-            onSend()
-          }}
+          onClick={onSend}
         >
           <ArrowUpIcon aria-hidden="true" />
           Send masked

@@ -1,0 +1,35 @@
+{
+  "model_repo": "ustc-community/dfine-nano-coco",
+  "license": "Apache-2.0",
+  "class_names": [
+    "id_number",
+    "name",
+    "father_name",
+    "date_of_birth",
+    "gender",
+    "address",
+    "mobile",
+    "face",
+    "qr_code",
+    "signature"
+  ],
+  "img_size": 640,
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "batch_size_used": 8,
+  "epochs_completed": 87,
+  "max_epochs": 100,
+  "early_stopped": true,
+  "best_epoch": 72,
+  "best_val_metrics": {
+    "val_loss": 1.25871,
+    "precision": 0.93548,
+    "recall": 0.96667,
+    "f1": 0.95082,
+    "map50": 0.95992,
+    "map50_95": 0.85174,
+    "train_loss": 10.9774
+  },
+  "peak_vram_mb": 1654.1,
+  "total_time_sec": 1630.9,
+  "best_checkpoint": "best_model"
+}

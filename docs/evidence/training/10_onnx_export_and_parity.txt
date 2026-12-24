@@ -1,0 +1,29 @@
+========================================================================
+ONNX EXPORT & PYTORCH-vs-ONNX PARITY CHECK
+========================================================================
+ONNX path         : <local path redacted>\images\handoff\model.onnx
+ONNX opset        : 17 (checker: VALID)
+Export time       : 3.89s
+File size         : 14.69 MB
+Input             : pixel_values float32 [1, 3, 640, 640]
+Outputs           : logits float32 [1, 300, 10], pred_boxes float32 [1, 300, 4]
+
+Parity check on 10 held-out test images (conf=0.45):
+  aadhaar_0149 (blurry           ): logit_diff=1.45e-03 box_diff=1.41e-03 n_pt= 9 n_onnx= 9 match=True mean_iou=0.999997 cpu_ms=109.8
+  aadhaar_0145 (clear            ): logit_diff=2.03e-03 box_diff=1.08e-04 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999999 cpu_ms=59.0
+  aadhaar_0161 (glare            ): logit_diff=2.47e-03 box_diff=4.23e-04 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999999 cpu_ms=57.3
+  aadhaar_0169 (low_resolution   ): logit_diff=1.73e-03 box_diff=3.64e-04 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999999 cpu_ms=78.2
+  aadhaar_0173 (noisy            ): logit_diff=2.59e-03 box_diff=3.66e-05 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999998 cpu_ms=57.8
+  aadhaar_0177 (partially_covered): logit_diff=1.57e-03 box_diff=3.77e-05 n_pt= 7 n_onnx= 7 match=True mean_iou=0.999997 cpu_ms=73.2
+  aadhaar_0157 (rotated          ): logit_diff=2.47e-03 box_diff=3.61e-04 n_pt= 7 n_onnx= 7 match=True mean_iou=0.999999 cpu_ms=56.2
+  aadhaar_0165 (shadow           ): logit_diff=2.20e-01 box_diff=5.47e-02 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999999 cpu_ms=78.3
+  aadhaar_0153 (tilted           ): logit_diff=1.95e-03 box_diff=2.57e-04 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999998 cpu_ms=93.8
+  aadhaar_0150 (blurry           ): logit_diff=1.31e-03 box_diff=2.60e-04 n_pt= 8 n_onnx= 8 match=True mean_iou=0.999998 cpu_ms=77.3
+
+Summary           : PASS
+Max |logit diff|  : 2.202e-01
+Max |box diff|    : 5.466e-02
+Exact class match : 10/10 images
+Mean matched IoU  : 0.999998
+Avg CPU latency   : 74.1 ms/image (ONNX Runtime CPUExecutionProvider)
+========================================================================

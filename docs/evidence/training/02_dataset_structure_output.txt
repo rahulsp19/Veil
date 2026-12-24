@@ -1,0 +1,53 @@
+Dataset root: <local path redacted>\images\dataset
+
+dataset/
+  aadhaar/
+    train/
+      blurry                16 images
+      clear                 16 images
+      glare                 16 images
+      low_resolution        16 images
+      noisy                 16 images
+      partially_covered     16 images
+      rotated               16 images
+      shadow                16 images
+      tilted                16 images
+      -- subtotal: 144
+    test/
+      blurry                 4 images
+      clear                  4 images
+      glare                  4 images
+      low_resolution         4 images
+      noisy                  4 images
+      partially_covered      4 images
+      rotated                4 images
+      shadow                 4 images
+      tilted                 4 images
+      -- subtotal: 36
+  pan/
+    train/
+      blurry                16 images
+      clear                 16 images
+      glare                 16 images
+      low_resolution        16 images
+      noisy                 16 images
+      partially_covered     16 images
+      rotated               16 images
+      shadow                16 images
+      tilted                16 images
+      -- subtotal: 144
+    test/
+      blurry                 4 images
+      clear                  4 images
+      glare                  4 images
+      low_resolution         4 images
+      noisy                  4 images
+      partially_covered      4 images
+      rotated                4 images
+      shadow                 4 images
+      tilted                 4 images
+      -- subtotal: 36
+  labels/                  360 JSON files
+  contact_sheets/          36 PNG grids
+
+TOTAL IMAGES: 360 (train=288, test=72)

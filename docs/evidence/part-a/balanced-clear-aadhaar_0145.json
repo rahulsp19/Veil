@@ -1,0 +1,70 @@
+{
+  "mode": "balanced",
+  "distortion": "clear",
+  "layout": "aadhaar_classic",
+  "fields": [
+    {
+      "name": "face",
+      "automaticPercent": 0,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "name",
+      "automaticPercent": 59.4,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "date_of_birth",
+      "automaticPercent": 92,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "gender",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    },
+    {
+      "name": "address",
+      "automaticPercent": 72.5,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "mobile",
+      "automaticPercent": 90.9,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "qr_code",
+      "automaticPercent": 0,
+      "automaticallyCovered": false,
+      "reviewedCovered": true
+    },
+    {
+      "name": "id_number",
+      "automaticPercent": 100,
+      "automaticallyCovered": true,
+      "reviewedCovered": true
+    }
+  ],
+  "requiredFields": [
+    "name",
+    "face",
+    "qr"
+  ],
+  "manual": [
+    "face",
+    "name",
+    "date_of_birth",
+    "address",
+    "mobile",
+    "qr_code"
+  ],
+  "recognized": true,
+  "export": "balanced-clear-aadhaar_0145.jpg"
+}

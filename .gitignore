@@ -26,3 +26,12 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Local ML data and generated files
+/dataset/
+/reference/
+/training/coco/
+/training/best_model/
+/training/artifacts/
+*.safetensors
+__pycache__/

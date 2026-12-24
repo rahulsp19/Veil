@@ -17,7 +17,7 @@ export type Connection = {
   remember: boolean
 }
 export type Connections = Partial<Record<Provider, Connection>>
-export type ChatMessage = { role: string; content: string }
+export type ChatMessage = { role: string; content: string; image?: string }
 const connectionKey = "veil.connections"
 
 export function loadConnections(): Connections {
@@ -111,7 +111,15 @@ export async function requestCompatible(
           content:
             "Preserve any placeholders such as [EMAIL_1] exactly where those details belong.",
         },
-        ...messages,
+        ...messages.map(({ role, content, image }) => ({
+          role,
+          content: image
+            ? [
+                { type: "text", text: content },
+                { type: "image_url", image_url: { url: image } },
+              ]
+            : content,
+        })),
       ],
     }),
     signal,
