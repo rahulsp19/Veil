@@ -14,10 +14,18 @@ const planted = [
   "private-file-a5",
   "BROWSER-LEGACY-VALUE",
 ]
+let imageNameTag
 const browser = await openBrowser((turn) =>
   turn === 1
     ? "Name: Fictional Person\nDOB: 19/02/1994"
-    : "Processed the fictional fixture."
+    : turn === 4
+      ? "**PAN:** [PAN_1]\n\n*Name:* " +
+        (imageNameTag = browser.requests[3].messages
+          .at(-1)
+          .content.match(/\[Name_\d+\]/)?.[0])
+      : turn === 5
+        ? "Confirmed " + imageNameTag + " uses [PAN_1]."
+        : "Processed the fictional fixture."
 )
 const { call, exists, click, fill, send, requests, forwarded } = browser
 const textarea = ".draft-editor textarea"
@@ -177,6 +185,7 @@ try {
   assert.match(requests[2].messages.at(-1).content, /\[ADDRESS_\d+\]/)
   console.log("PASS document upload")
 
+  await fill(textarea, "Write a short update request.")
   await attach("image")
   await waitFor(
     () => exists(".image-review:modal"),
@@ -186,6 +195,14 @@ try {
   assert.equal(
     await call(
       () => document.querySelector(".image-review .review-send").disabled
+    ),
+    true
+  )
+  assert.equal(
+    await call(() =>
+      Array.from(document.querySelectorAll(".image-field-review")).every(
+        (fieldset) => fieldset.querySelector("button").disabled
+      )
     ),
     true
   )
@@ -217,24 +234,50 @@ try {
     await fill(selector, String(value))
   }
   const missing = await call(() =>
-    [...document.querySelectorAll(".image-review fieldset")]
-      .slice(1)
-      .map((fieldset) => fieldset.querySelector("legend").textContent)
+    [...document.querySelectorAll(".image-review .image-field-review")].map(
+      (fieldset) => fieldset.querySelector("legend").textContent
+    )
   )
   for (const field of missing) {
     await call((field) => {
       const fieldset = [
-        ...document.querySelectorAll(".image-review fieldset"),
+        ...document.querySelectorAll(".image-review .image-field-review"),
       ].find((item) => item.querySelector("legend").textContent === field)
-      const action = ["portrait or face", "QR code"].includes(field)
-        ? "input[type=checkbox]"
-        : "button"
-      fieldset.querySelector(action).click()
+      const absent = ["portrait or face", "QR code"].includes(field)
+        ? fieldset.querySelector("input[type=checkbox]")
+        : null
+      const action = absent ?? fieldset.querySelector("button")
+      action.click()
     }, field)
+  }
+  const replyFields = ".image-value-row"
+  await waitFor(() => exists(replyFields), "reviewed document values")
+  const rows = await call(() => {
+    return [...document.querySelectorAll(".image-value-row")].map(
+      (row, index) => {
+        row.id = "fictional-value-" + index
+        return {
+          id: "#" + row.id,
+          title: row.querySelector("label").textContent,
+        }
+      }
+    )
+  })
+  for (const row of rows) {
+    const value = row.title.includes("PAN") ? "ABCDE1234F" : "Case Sample"
+    await fill(row.id + " input:not([type=checkbox])", value)
+    await click(row.id + " input[type=checkbox]")
   }
   await waitFor(
     () => call(() => !document.querySelector(".image-confirm input").disabled),
     "resolved image fields"
+  )
+  assert.equal(requests.length, 3)
+  assert.equal(
+    await call(
+      () => document.querySelector(".image-review .review-send").disabled
+    ),
+    true
   )
   await click(".image-confirm input")
   await waitFor(
@@ -246,6 +289,34 @@ try {
   )
   await click(".image-review .review-send")
   await waitForReply(4)
+  assert.match(requests[3].messages.at(-1).content, /\[PAN_1\].*\[Name_\d+\]/)
+  await waitFor(
+    () =>
+      call(() => {
+        const answer = [...document.querySelectorAll(".answer")].at(-1)
+        return (
+          answer?.querySelector("strong")?.textContent === "PAN:" &&
+          answer?.querySelector("em")?.textContent === "Name:" &&
+          answer?.textContent.includes("Case Sample") &&
+          answer?.textContent.includes("ABCDE1234F")
+        )
+      }),
+    "formatted reply with restored values"
+  )
+  await call(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async (value) => {
+        window.copiedFictionalReply = value
+      },
+    })
+    const copies = document.querySelectorAll('button[aria-label="Copy reply"]')
+    copies[copies.length - 1].click()
+  })
+  assert.match(
+    await call(() => window.copiedFictionalReply),
+    /ABCDE1234F[\s\S]*Case Sample/
+  )
   const jpeg = requests[3].messages.at(-1).image
   assert.match(jpeg, /^data:image\/jpeg;base64,/)
   assert.equal(
@@ -270,6 +341,30 @@ try {
   )
   console.log("PASS image export and review gate")
 
+  await fill(textarea, "Use the same details in a follow-up.")
+  await click(submit)
+  await waitForReply(5)
+  assert.ok(
+    requests[4].messages.some(
+      ({ role, content }) =>
+        role === "user" &&
+        content.includes("[PAN_1]") &&
+        content.includes(imageNameTag)
+    )
+  )
+  await waitFor(
+    () =>
+      call(() =>
+        [...document.querySelectorAll(".answer")]
+          .at(-1)
+          ?.textContent.includes("Case Sample uses ABCDE1234F")
+      ),
+    "follow-up restored the same values"
+  )
+  console.log(
+    "PASS image-only values were masked in both requests and restored in formatted replies and Copy"
+  )
+
   await attach("broken")
   await waitFor(() => exists(".attachment-error"), "invalid image rejected")
   assert.equal(
@@ -277,7 +372,7 @@ try {
     true
   )
   await call(() => document.querySelector(".composer").requestSubmit())
-  await waitForReply(4)
+  await waitForReply(5)
   console.log("PASS scanner failure sends no request")
 
   const snapshot = await call(() => localStorage.getItem("veil.saved-chats"))

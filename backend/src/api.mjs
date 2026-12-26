@@ -97,7 +97,7 @@ function sameOrigin(req, res, next) {
   next();
 }
 
-export function createApi({ client, model }) {
+export function createApi({ client, model, provider = "openai" }) {
   const router = express.Router();
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -182,10 +182,10 @@ export function createApi({ client, model }) {
       const abort = new AbortController();
       res.on("close", () => abort.abort());
       try {
-        if (configured) {
+        if (configured || provider === "gemini") {
           const stream = await selectedClient.chat.completions.create(
             {
-              model: configured.model,
+              model: configured?.model ?? model,
               messages: [
                 { role: "system", content: instructions },
                 ...messages.map(({ role, content, image }) => ({
@@ -278,6 +278,17 @@ export function createApi({ client, model }) {
 }
 
 export function configuredApi() {
+  if (process.env.GEMINI_API_KEY) {
+    const provider = "gemini";
+    const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const client = connectionClient({
+      provider,
+      model,
+      key: process.env.GEMINI_API_KEY,
+    });
+    return createApi({ client, model, provider });
+  }
+
   const client = process.env.OPENAI_API_KEY
     ? new OpenAI({
         apiKey: process.env.OPENAI_API_KEY,

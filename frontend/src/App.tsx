@@ -36,7 +36,14 @@ import {
 } from "./privacy/privacy"
 import { useNameModel } from "./privacy/useNameModel"
 import {
+  addImageReplyValues,
+  maskKnownImageValues,
+  withImageReferences,
+  type ImageReplyValues,
+} from "./privacy/imageReplyValues"
+import {
   historyMaskSettings,
+  maskedReplyForExport,
   snapshotHistory,
   turnPlaceholders,
 } from "./privacy/savedHistory"
@@ -56,7 +63,6 @@ import {
 import type { Box, ImageDraft } from "./attachments/imageMasking"
 import { useAttachmentDialog } from "./attachments/useAttachmentDialog"
 import { useChatScroll } from "./chat/useChatScroll"
-import { RestoredReply } from "./chat/RestoredReply"
 import { TurnMasking, type MaskingTab } from "./chat/TurnMasking"
 import { themes, type Theme } from "./lib/theme"
 import { DialogLoadBoundary } from "./components/DialogLoadBoundary"
@@ -77,11 +83,17 @@ const mark = import.meta.env.BASE_URL + "veil-mark.svg"
 const SettingsDialog = lazy(() => import("./components/SettingsDialog"))
 const AttachmentReview = lazy(() => import("./attachments/AttachmentReview"))
 const ImageReview = lazy(() => import("./attachments/ImageReview"))
+const RestoredReply = lazy(() =>
+  import("./chat/RestoredReply").then(({ RestoredReply }) => ({
+    default: RestoredReply,
+  }))
+)
 
 type Turn = {
   user: string
   attachment?: Attachment
   image?: string
+  imageReferences?: string[]
   maskCount: number
   maskTypes?: Record<string, number>
   answer: string
@@ -114,12 +126,13 @@ const chatsKey = "veil.saved-chats"
 function savedChats() {
   if (!readDevice<boolean>(historyKey, false)) return [fresh()]
   const stored = readDevice<
-    | { version: 2; chats: { id: string; turns: Turn[]; mode: unknown }[] }
+    | { version: 2 | 3; chats: { id: string; turns: Turn[]; mode: unknown }[] }
     | (Omit<Conversation, "vault"> & { vault: [string, string][] })[]
     | null
   >(chatsKey, null)
   const legacy = Array.isArray(stored)
-  const items = legacy ? stored : stored?.version === 2 ? stored.chats : []
+  const items =
+    legacy ? stored : stored?.version === 2 || stored?.version === 3 ? stored.chats : []
   if (!Array.isArray(items)) return [fresh()]
   const chats = items.flatMap((chat) => {
     if (
@@ -257,6 +270,13 @@ function MaskedText({ text, vault }: { text: string; vault: Vault }) {
   )
 }
 
+function sentContent(turn: Turn) {
+  return withImageReferences(
+    messageWithAttachment(turn.user, turn.attachment?.text),
+    turn.imageReferences
+  )
+}
+
 function prepareDraft(chat: Conversation, detect?: NameDetector) {
   const privacy = {
     ...chat.privacy,
@@ -383,7 +403,7 @@ export default function App() {
   ).length
   const inspectedMessages = chat.turns.map((turn, i) => ({
     label: "Message " + (i + 1),
-    content: messageWithAttachment(turn.user, turn.attachment?.text),
+    content: sentContent(turn),
     demo: turn.demo,
   }))
   const visibleChats = chats
@@ -419,7 +439,8 @@ export default function App() {
       : "Local demo")
 
   useEffect(() => {
-    if (Array.isArray(readDevice<unknown>(chatsKey, undefined)))
+    const previous = readDevice<{ version?: number } | undefined>(chatsKey, undefined)
+    if (previous && previous.version !== 3)
       writeDevice(chatsKey, undefined)
   }, [])
 
@@ -432,7 +453,7 @@ export default function App() {
         .map((chat) => snapshotHistory(chat, nameDetector))
       saved = writeDevice(
         chatsKey,
-        stored.length ? { version: 2, chats: stored } : undefined
+        stored.length ? { version: 3, chats: stored } : undefined
       )
     } catch {
       // Do not write an unsanitized fallback if masking fails.
@@ -632,7 +653,11 @@ export default function App() {
     }
     input.current?.focus()
   }
-  async function send(fromReview = false, imageData?: string) {
+  async function send(
+    fromReview = false,
+    imageData?: string,
+    imageValues: ImageReplyValues = {}
+  ) {
     if (
       controller.current ||
       guide.request ||
@@ -643,12 +668,23 @@ export default function App() {
       return
     const live = liveModel
     let transitVault = proposal.vault
+    let imageReferences: string[] = []
     let history: { role: string; content: string }[]
     try {
+      const reserved = turnPlaceholders(chat.turns)
+      if (imageData) {
+        const reviewed = addImageReplyValues(
+          imageValues,
+          transitVault,
+          reserved
+        )
+        transitVault = reviewed.vault
+        imageReferences = reviewed.references
+      }
       const historyPrivacy = historyMaskSettings(
         chat.privacy,
-        proposal.vault,
-        turnPlaceholders(chat.turns)
+        transitVault,
+        reserved
       )
       history = live
         ? chat.turns.slice(-49).flatMap((turn) => {
@@ -676,8 +712,17 @@ export default function App() {
               return []
             transitVault = assistant.vault
             return [
-              { role: "user", content: user.masked },
-              { role: "assistant", content: assistant.masked },
+              {
+                role: "user",
+                content: withImageReferences(
+                  maskKnownImageValues(user.masked, transitVault),
+                  turn.imageReferences
+                ),
+              },
+              {
+                role: "assistant",
+                content: maskKnownImageValues(assistant.masked, transitVault),
+              },
             ]
           })
         : []
@@ -703,11 +748,15 @@ export default function App() {
     else input.current?.focus({ preventScroll: true })
     const id = chat.id
     const part: Turn = {
-      user: proposal.message,
+      user: maskKnownImageValues(proposal.message, transitVault),
       image: imageData,
+      imageReferences,
       attachment:
         chat.attachment && proposal.attachment
-          ? { name: chat.attachment.name, text: proposal.attachment }
+          ? {
+              name: chat.attachment.name,
+              text: maskKnownImageValues(proposal.attachment, transitVault),
+            }
           : undefined,
       answer: "",
       maskCount: proposal.count,
@@ -734,7 +783,7 @@ export default function App() {
       }))
     }
     try {
-      const payload = messageWithAttachment(part.user, part.attachment?.text)
+      const payload = sentContent(part)
       const answer = live
         ? await streamChat(
             [
@@ -1148,10 +1197,7 @@ export default function App() {
                           demo={t.demo}
                           message={
                             <MaskedText
-                              text={messageWithAttachment(
-                                t.user,
-                                t.attachment?.text
-                              )}
+                              text={sentContent(t)}
                               vault={chat.vault}
                             />
                           }
@@ -1185,11 +1231,16 @@ export default function App() {
                           state={t.state}
                           error={t.error}
                         />
-                        <p className="answer">
+                        <div className="answer">
                           {t.answer ? (
-                            <RestoredReply text={t.answer} vault={chat.vault} />
+                            <Suspense fallback={null}>
+                              <RestoredReply
+                                text={t.answer}
+                                vault={chat.vault}
+                              />
+                            </Suspense>
                           ) : null}
-                        </p>
+                        </div>
                         {t.error && (
                           <div className="error">
                             <button
@@ -1203,7 +1254,9 @@ export default function App() {
                         {t.state === "complete" && (
                           <ReplyActions
                             visibleReply={restore(t.answer, chat.vault)}
-                            maskedReply={t.answer}
+                            prepareMaskedReply={() =>
+                              maskedReplyForExport(t.answer, chat.vault, chat.privacy, nameDetector)
+                            }
                             onInspect={() => inspectTurn(i)}
                             feedback={t.feedback}
                             onFeedback={(feedback) =>
@@ -1580,7 +1633,7 @@ export default function App() {
                   }
                   onBoxes={changeImageBoxes}
                   onDismiss={dismissAttachmentReview}
-                  onSend={(jpeg) => void send(true, jpeg)}
+                  onSend={(jpeg, values) => void send(true, jpeg, values)}
                 />
               ) : (
                 <AttachmentReview

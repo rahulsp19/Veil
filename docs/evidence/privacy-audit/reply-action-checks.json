@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "case": "model returns placeholder",
+      "normalCopy": [
+        0
+      ],
+      "maskedCopy": [],
+      "share": [],
+      "download": [],
+      "placeholderPreserved": true
+    },
+    {
+      "case": "model supplies a fictional email in clear",
+      "normalCopy": [
+        1
+      ],
+      "maskedCopy": [],
+      "share": [],
+      "download": [],
+      "placeholderPreserved": false
+    }
+  ],
+  "external": 0
+}

@@ -7,10 +7,20 @@ export type MaskSettings = {
   reservedTags?: ReadonlySet<string>
 }
 
-export type Match = { start: number; end: number; kind: string }
+export type Match = {
+  start: number
+  end: number
+  kind: string
+  nameModel?: true
+}
 export type NameScan = { matches: Match[]; uncertain: boolean }
 export type NameDetector = (text: string) => NameScan
-export type MaskRange = { start: number; end: number; tag: string }
+export type MaskRange = {
+  start: number
+  end: number
+  tag: string
+  nameModel?: true
+}
 export type MaskedValue = { tag: string; value: string; kind: string }
 
 const correctableKinds = new Set([
@@ -43,7 +53,7 @@ export function canCorrect({ kind, value }: MaskedValue) {
   return !protectedValue.test(value)
 }
 export function placeholderKind(tag: string) {
-  return tag.slice(1, tag.lastIndexOf("_"))
+  return tag.slice(1, tag.lastIndexOf("_")).toUpperCase()
 }
 
 const tagNames = [
@@ -63,12 +73,15 @@ const tagNames = [
   "FOLIO",
   "SHARES",
   "PASSPORT",
+  "LICENCE",
+  "REFERENCE",
   "DATE",
   "EMPID",
   "SECRET",
   "CUSTOM",
 ]
-const token = "\\[(?:" + tagNames.join("|") + ")_\\d+\\]"
+const token =
+  "\\[(?:" + [...tagNames, "Aadhaar", "Name"].join("|") + ")_\\d+\\]"
 const pattern =
   token +
   "|" +
@@ -141,8 +154,31 @@ const labels: Record<string, string> = {
   "folio no": "FOLIO",
   "folio number": "FOLIO",
   shares: "SHARES",
+  passport: "PASSPORT",
   "passport no": "PASSPORT",
   "passport number": "PASSPORT",
+  "licence no": "LICENCE",
+  "licence number": "LICENCE",
+  "license no": "LICENCE",
+  "license number": "LICENCE",
+  pnr: "REFERENCE",
+  "pnr no": "REFERENCE",
+  "pnr number": "REFERENCE",
+  "booking reference": "REFERENCE",
+  "booking ref": "REFERENCE",
+  "booking code": "REFERENCE",
+  "booking id": "REFERENCE",
+  "record locator": "REFERENCE",
+  "reservation code": "REFERENCE",
+  "reservation number": "REFERENCE",
+  "confirmation number": "REFERENCE",
+  "admission code": "REFERENCE",
+  "ticket number": "REFERENCE",
+  "ticket id": "REFERENCE",
+  "ticket code": "REFERENCE",
+  "यात्री का नाम": "NAME",
+  "मेरा नाम": "NAME",
+  नाम: "NAME",
   expiry: "DATE",
   "expiry date": "DATE",
   "date of expiry": "DATE",
@@ -161,7 +197,7 @@ const labels: Record<string, string> = {
   cvv: "SECRET",
 }
 const fieldName = "(?:" + Object.keys(labels).join("|") + ")\\.?"
-const colon = "[ \\t]*[:=][ \\t]*"
+const colon = "[ \\t]*[:=：＝][ \\t]*"
 const fieldPattern =
   "((?:^|[|\\t]|[;,][ \\t]*|(?<! )[ ]+(?=" +
   fieldName +
@@ -202,6 +238,7 @@ export function mask(
   const ranges: MaskRange[] = []
   const nameExclusions: { start: number; end: number }[] = []
   let uncertain = false
+  const placeholderValue = new RegExp("^" + token + "[.,;!?]?$")
 
   function overlaps(start: number, end: number) {
     return matches.some((match) => match.start < end && match.end > start)
@@ -217,13 +254,22 @@ export function mask(
       end: enabled(kind, mode) ? start : end,
     })
     if (!enabled(kind, mode)) continue
-    if (preservePlaceholders && new RegExp("^" + token + "$").test(raw.trim()))
+    if (preservePlaceholders && placeholderValue.test(raw.trim()))
       continue
     if (end > start) {
       matches.push({ start, end, kind })
       if (kind === "EMAIL" && !/\S+@\S+\.\S+/.test(raw)) uncertain = true
       if (kind === "PHONE" && !/\d{7,15}/.test(raw.replace(/\D/g, "")))
         uncertain = true
+    }
+  }
+  if (mode !== "basic") {
+    const introduction =
+      /(?:^|[\s।])(?:मेरा|इनका|उनका)\s+नाम\s+([\p{Script=Devanagari}\p{M}]+(?:[ \t]+[\p{Script=Devanagari}\p{M}]+){0,4}?)[ \t]+(?:है|था|हैं)(?=$|[\s।,.!?])/gmu
+    for (const value of text.matchAll(introduction)) {
+      const start = value.index + value[0].lastIndexOf(value[1])
+      const end = start + value[1].length
+      if (!overlaps(start, end)) matches.push({ start, end, kind: "NAME" })
     }
   }
   for (const [kind, regex] of protectedPatterns) {
@@ -299,7 +345,8 @@ export function mask(
     const names = nameDetector(modelInput)
     uncertain ||= names.uncertain
     for (const match of names.matches) {
-      if (!overlaps(match.start, match.end)) matches.push(match)
+      if (!overlaps(match.start, match.end))
+        matches.push({ ...match, nameModel: true })
     }
   }
 
@@ -326,7 +373,7 @@ export function mask(
 
   let masked = ""
   let cursor = 0
-  for (const { start, end, kind } of matches.sort(
+  for (const { start, end, kind, nameModel } of matches.sort(
     (a, b) => a.start - b.start
   )) {
     if (start < cursor) continue
@@ -352,7 +399,7 @@ export function mask(
     }
     if (kind !== "TEXT") {
       detected.add(tag)
-      ranges.push({ start, end, tag })
+      ranges.push({ start, end, tag, ...(nameModel && { nameModel }) })
       entries.set(tag, { tag, kind, value })
     }
     masked += text.slice(cursor, start) + tag
@@ -369,9 +416,9 @@ export function mask(
   }
 }
 export function withoutPartialPlaceholder(text: string) {
-  const tail = text.match(/\[([A-Z0-9_]{0,32})$/)
+  const tail = text.match(/\[([A-Za-z0-9_]{0,32})$/)
   if (!tail) return text
-  const stem = tail[1]
+  const stem = tail[1].toUpperCase()
   return tagNames.some(
     (name) =>
       (name + "_").startsWith(stem) ||

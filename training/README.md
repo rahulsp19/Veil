@@ -10,3 +10,5 @@
 | [eval_summary.json](eval_summary.json) | Validation and test detector results for the supplied run. |
 
 The scripts use `dataset/` at the repository root for the separate fictional dataset. They produce COCO splits and checkpoints under `training/` and put new figures and ONNX handoff output in `training/artifacts/`. Running training and export requires the dataset, Python ML dependencies, and suitable hardware. The dataset and checkpoints are excluded from Git. The browser uses the [bundled ONNX export](../frontend/src/attachments/models/id-fields.onnx). [Evidence and coverage limits](../docs/evidence/README.md)
+
+The [fictional ticket pipeline](tickets/README.md) generates train tickets, boarding passes and event tickets and trains a separate local code detector.

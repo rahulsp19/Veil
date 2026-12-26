@@ -59,6 +59,20 @@ test("uncertain names are masked and marked for review", () => {
   assert.equal(apply("Please review the draft Monday.").count, 0)
 })
 
+test("masks travel identifiers across modes and Hindi introductions in name modes", () => {
+  const identifiers =
+    "Passport No：Q7000001\nPNR: 0044560701\nAdmission code: ZTNDXY43"
+  for (const mode of ["basic", "balanced", "strict"]) {
+    const result = apply(identifiers, mode)
+    assert.equal(
+      result.masked,
+      "Passport No：[PASSPORT_1]\nPNR: [REFERENCE_1]\nAdmission code: [REFERENCE_2]"
+    )
+    assert.equal(result.vault.get("[REFERENCE_1]"), "0044560701")
+  }
+  assert.match(apply("मेरा नाम मीरा सेनवेल है।").masked, /मेरा नाम \[NAME_1\] है।/u)
+})
+
 test("vaults are per chat and known values are restored without leaking partial tags", () => {
   const first = apply("Rahul")
   const second = apply("Maya")

@@ -3,11 +3,30 @@ import workerPath from "tesseract.js/dist/worker.min.js?url"
 import corePath from "tesseract.js-core/tesseract-core-lstm.wasm.js?url"
 import simdCorePath from "tesseract.js-core/tesseract-core-simd-lstm.wasm.js?url"
 import type { MaskSettings, NameDetector } from "../privacy/privacy"
+import {
+  normalizeImageReplyValue,
+  type ImageReplyKind,
+  type ImageReplyValues,
+} from "../privacy/imageReplyValues"
 import { stripJpegMetadata } from "./imageBytes"
 import { inspectImageQuality, type ImageQuality } from "./imageQuality"
+import { countIdFields, refineIdMasks } from "./imageFieldMasks"
+import {
+  findTicketText,
+  identifyTicket,
+  type TicketKind,
+  type TicketPass,
+} from "./ticketRegions"
+import { findTicketBarcodes, preferVerifiedTicketCodes } from "./ticketBarcode"
+import {
+  findDocumentText,
+  identifyDocument,
+  requiredDocumentFields,
+} from "./documentRegions"
 import {
   combineRegions,
   covers,
+  keepsProtectedAreasCovered,
   locateImageText,
   locateIssueDates,
   locateIssueStrip,
@@ -15,6 +34,7 @@ import {
   unresolvedIdFields,
   type IdReviewField,
   type IdReview,
+  type IdReviewTargets,
   type Box,
   type OcrWord,
   type Region,
@@ -31,12 +51,18 @@ export type ImageDraft = {
   types: Record<string, number>
   uncertain: boolean
   requiredFields: IdReviewField[]
+  reviewTargets: IdReviewTargets
+  mustCoverFields: IdReviewField[]
   isId: boolean
   mode: MaskSettings["mode"]
   quality: ImageQuality
+  documentKind?: "PAN" | "Aadhaar"
+  ticketKind?: TicketKind
+  replySuggestions?: ImageReplyValues
 }
 
 type ScanEvidence = {
+  final: Region[]
   words: OcrWord[]
   existing: Region[]
   model: Region[]
@@ -61,6 +87,48 @@ const fieldKinds = {
   qr_code: "QR",
   signature: "SIGNATURE",
 } as const
+
+const reviewedRegionKinds: Record<IdReviewField, string[]> = {
+  id: ["ID_NUMBER", "AADHAAR", "PAN", "PASSPORT", "LICENCE"],
+  name: ["NAME"],
+  hindiName: ["HINDI_NAME"],
+  dob: ["DOB"],
+  face: ["FACE"],
+  qr: ["QR"],
+  signature: ["SIGNATURE"],
+  father: ["FATHER_NAME"],
+  address: ["ADDRESS"],
+  gender: ["GENDER"],
+  issued: ["ISSUE_DATE"],
+  expiry: ["EXPIRY"],
+  mrz: ["MRZ"],
+  financial: ["ACCOUNT"],
+  ifsc: ["IFSC"],
+  balance: ["AMOUNT"],
+  payment: ["REFERENCE"],
+  secret: ["SECRET"],
+  otp: ["OTP"],
+  passenger: ["NAME"],
+  reference: ["REFERENCE"],
+  ticketEmail: ["EMAIL"],
+  ticketPhone: ["PHONE"],
+  barcode: ["BARCODE"],
+}
+
+function reviewAreas(required: IdReviewField[], regions: Region[]) {
+  const targets: IdReviewTargets = {}
+  for (const field of required) {
+    const boxes = regions
+      .filter(
+        (region) =>
+          reviewedRegionKinds[field].includes(region.kind) &&
+          (field !== "face" || region.sources?.includes("face"))
+      )
+      .map(({ box }) => box)
+    if (boxes.length) targets[field] = boxes
+  }
+  return targets
+}
 
 function insideImage(
   canvas: HTMLCanvasElement,
@@ -273,6 +341,10 @@ export async function scanImage(
     const layouts = [...normal, ...retry]
     const vertical = []
     const passes = [normal, retry]
+    const ticketPasses: TicketPass[] = [
+      { lines: normal, turns: 0 },
+      { lines: retry, turns: 0 },
+    ]
     for (const turns of [1, 3]) {
       const rotated = scanVariant(canvas, turns)
       const lines = await recognize(
@@ -281,13 +353,129 @@ export async function scanImage(
         PSM.SPARSE_TEXT
       )
       passes.push(lines)
+      ticketPasses.push({ lines, turns })
       vertical.push(...lines)
     }
-    const first = locateImageText(layouts, privacy, detect)
-    const rotated = locateImageText(vertical, privacy, detect, first.isId)
+    const ticketKind = identifyTicket(ticketPasses)
+    if (ticketKind) {
+      const ticket = findTicketText(ticketPasses)
+      let model: Region[]
+      try {
+        const { detectTicketCodes } = await import("./ticketCodeModel")
+        model = await Promise.race([
+          detectTicketCodes(canvas),
+          failed,
+          workerError,
+        ])
+      } catch {
+        throw new Error(
+          "The on-device ticket code detector could not run. Sending is blocked."
+        )
+      }
+      const ink = findTicketBarcodes(canvas)
+      const visual = await Promise.race([findImageVisuals(canvas), failed])
+      const verified = [
+        ...ink,
+        ...visual
+          .filter(({ kind }) => kind === "QR")
+          .map(({ box, ...region }) => ({
+            ...region,
+            box: insideImage(
+              canvas,
+              box.x,
+              box.y,
+              box.x + box.width,
+              box.y + box.height,
+              4
+            ),
+          })),
+      ]
+      model = preferVerifiedTicketCodes(model, verified)
+      const portraits = visual.filter(({ kind }) => kind === "FACE")
+      const faces = portraits.filter(
+        ({ box }) =>
+          box.width * box.height <= canvas.width * canvas.height * 0.14
+      )
+      const generic = locateImageText(
+        passes.flat(),
+        { ...privacy, excluded: [] },
+        detect
+      ).regions.filter(({ kind }) =>
+        /^(SECRET|ACCOUNT|IFSC|CUSTOM)$/.test(kind)
+      )
+      const existing = [...ticket.regions, ...generic, ...faces]
+      const regions = combineRegions([...existing, ...model]).map(
+        ({ box, ...region }) => ({
+          ...region,
+          box: insideImage(
+            canvas,
+            box.x,
+            box.y,
+            box.x + box.width,
+            box.y + box.height,
+            0
+          ),
+        })
+      )
+      const requiredFields = [...ticket.required]
+      if (portraits.length > faces.length) requiredFields.push("face")
+      if (ticket.expectsQr && !regions.some(({ kind }) => kind === "QR"))
+        requiredFields.push("qr")
+      if ((ticket.expectsBarcode || ticketKind === "boarding") && !ink.length)
+        requiredFields.push("barcode")
+      const boxes = regions.map(({ box }) => box)
+      const types = { ...ticket.counts }
+      for (const { kind } of regions) if (!types[kind]) types[kind] = 1
+      observe?.({
+        final: regions,
+        words: passes.flat(2),
+        existing,
+        model,
+        visual,
+        candidates: [],
+        timings: fieldScan.timings,
+      })
+      return {
+        name: file.name,
+        canvas,
+        boxes,
+        protectedBoxes: boxes,
+        types,
+        uncertain: requiredFields.length > 0,
+        isId: false,
+        ticketKind,
+        requiredFields,
+        reviewTargets: reviewAreas(requiredFields, regions),
+        mustCoverFields: ticket.expectsBarcode ? ["barcode"] : [],
+        mode: privacy.mode,
+        quality: inspectImageQuality(canvas, passes),
+      }
+    }
+    const document = identifyDocument(ticketPasses)
+    const identityContext =
+      document === "licence" ||
+      document === "passport" ||
+      layouts.some((line) =>
+        /\b(?:aadhaar|permanent\s+account|pan\s+card)\b|आधार/iu.test(
+          line.map(({ text }) => text).join(" ")
+        )
+      )
+    const documentText = findDocumentText(
+      ticketPasses,
+      document,
+      identityContext
+    )
+    const structured = document !== undefined || documentText.present.size >= 2
+    // A labelled form supplies stronger name evidence than a name prediction
+    // made on an isolated header or table cell.
+    const imageNames = structured
+      ? () => ({ matches: [], uncertain: false })
+      : detect
+    const first = locateImageText(layouts, privacy, imageNames)
+    const rotated = locateImageText(vertical, privacy, imageNames, first.isId)
     const upright =
       rotated.isId && !first.isId
-        ? locateImageText(layouts, privacy, detect, true)
+        ? locateImageText(layouts, privacy, imageNames, true)
         : first
     const visual = await Promise.race([findImageVisuals(canvas), failed])
     const issueDates =
@@ -339,17 +527,39 @@ export async function scanImage(
       (!rotated.isId && layouts.length > vertical.length)
         ? rotated.regions.filter(({ kind }) => kind === "AADHAAR")
         : rotated.regions
+    const supportedId = first.isPan || rotated.isPan || hasAadhaarNumber
+    const alternateId = document === "licence" || document === "passport"
+    const candidates = fieldRuntime.selectFields(fieldScan.candidates)
+    const detections = alternateId
+      ? candidates.filter(({ label }) => label === "face")
+      : !document && (!structured || first.isId || rotated.isId)
+        ? candidates
+        : []
+    const hasModelBirthDate = detections.some(
+      ({ label }) => label === "date_of_birth"
+    )
     const existing = combineRegions([
       ...upright.regions,
       ...rotatedRegions,
       ...issueDates,
       ...visual,
+      ...documentText.regions,
     ]).map(({ box, ...region }) => {
-      const pad =
+      const side = Math.min(box.width, box.height)
+      let pad = 0
+      if (region.kind === "QR") pad = 4
+      else if (region.kind === "MRZ") pad = Math.ceil(side * 0.55)
+      else if (region.anchored) pad = Math.max(2, Math.ceil(side * 0.24))
+      else if (
         (first.isId || rotated.isId) &&
         /^(AADHAAR|PAN|PASSPORT|NAME|FATHER_NAME|ADDRESS)$/.test(region.kind)
-          ? Math.ceil(Math.min(box.width, box.height) / 2)
-          : 0
+      ) {
+        const supportedName =
+          supportedId &&
+          hasModelBirthDate &&
+          /^(NAME|FATHER_NAME)$/.test(region.kind)
+        pad = Math.ceil(side * (supportedName ? 0.25 : 0.5))
+      }
       return {
         ...region,
         box: insideImage(
@@ -362,11 +572,11 @@ export async function scanImage(
         ),
       }
     })
-    const detections = fieldRuntime.selectFields(fieldScan.candidates)
     const model = detections.map(({ label, box }): Region => ({
       kind: fieldKinds[label],
       idNumber: label === "id_number",
       holderName: label === "name",
+      sources: ["field model"],
       box: fieldRuntime.paddedFieldBox(box, canvas.width, canvas.height),
     }))
     const modelId =
@@ -378,12 +588,171 @@ export async function scanImage(
     const recognized = first.isId || rotated.isId || modelId
     const additional =
       modelId && !first.isId && !rotated.isId
-        ? locateImageText([...layouts, ...vertical], privacy, detect, true)
+        ? locateImageText([...layouts, ...vertical], privacy, imageNames, true)
             .regions
         : []
-    const regions = [...existing, ...additional, ...model]
+    const frameFace = model.find(({ kind }) => kind === "FACE")
+    const broadFace =
+      frameFace &&
+      visual.some(
+        ({ kind, box }) =>
+          kind === "FACE" &&
+          box.width * box.height >
+            3.5 * frameFace.box.width * frameFace.box.height
+      )
+    // A face detector can treat an entire card as a face. When that box is
+    // removed, allow local margins or corroborated low-score field boxes
+    // without replacing the original missing-field checks with those guesses.
+    if (
+      broadFace &&
+      !first.isPan &&
+      !rotated.isPan &&
+      (supportedId || modelId)
+    ) {
+      const weak = fieldRuntime.selectFields(fieldScan.candidates, 0.25)
+      const dob = weak.find(({ label }) => label === "date_of_birth")
+      const phone = weak.find(({ label }) => label === "mobile")
+      for (const region of model) {
+        const { box, kind } = region
+        if (
+          kind !== "ADDRESS" &&
+          kind !== "ID_NUMBER" &&
+          !(kind === "NAME" && !hasModelBirthDate && dob && phone)
+        )
+          continue
+        const horizontal = kind === "NAME" ? Math.ceil(box.height * 0.45) : 0
+        const vertical = kind === "ADDRESS" ? Math.ceil(box.height * 0.21) : 3
+        region.box = insideImage(
+          canvas,
+          box.x - horizontal,
+          box.y - vertical,
+          box.x + box.width + horizontal,
+          box.y + box.height + vertical,
+          0
+        )
+      }
+      if (dob && phone && dob.box.y < phone.box.y) {
+        if (!model.some(({ kind }) => kind === "DOB")) {
+          const { x, y, width, height } = dob.box
+          model.push({
+            kind: "DATE",
+            box: insideImage(
+              canvas,
+              x - 4,
+              y - 5,
+              x + Math.max(width, phone.box.width * 1.12),
+              y + height + 5,
+              0
+            ),
+            sources: ["field model"],
+          })
+        }
+        if (!model.some(({ kind }) => kind === "PHONE")) {
+          const { x, y, width, height } = phone.box
+          model.push({
+            kind: "PHONE",
+            box: insideImage(canvas, x, y, x + width, y + height, 7),
+            sources: ["field model"],
+          })
+        }
+      }
+    }
+    const regions =
+      !document && recognized
+        ? refineIdMasks([...existing, ...additional], model)
+        : combineRegions([...existing, ...model])
     const quality = inspectImageQuality(canvas, passes)
+    const documentKind =
+      first.isPan ||
+      rotated.isPan ||
+      (modelId && detections.some(({ label }) => label === "father_name"))
+        ? "PAN"
+        : hasAadhaarNumber ||
+            (modelId && detections.some(({ label }) => label === "address"))
+          ? "Aadhaar"
+          : undefined
+    if (documentKind || alternateId) {
+      for (const region of regions) {
+        const { box, kind } = region
+        if (
+          kind !== "FACE" ||
+          box.width * box.height > canvas.width * canvas.height * 0.24
+        )
+          continue
+        // A face box can stop at the chin. Leave a margin for the rest of the
+        // printed portrait, along its long axis, without masking the nearby rows.
+        const x = Math.ceil(box.width * (box.width > box.height ? 0.09 : 0.025))
+        const y = Math.ceil(
+          box.height * (box.height >= box.width ? 0.09 : 0.025)
+        )
+        region.box = insideImage(
+          canvas,
+          box.x - x,
+          box.y - y,
+          box.x + box.width + x,
+          box.y + box.height + y,
+          0
+        )
+      }
+    }
+    const replySuggestions: ImageReplyValues = {}
+    if (documentKind && quality.level !== "retake") {
+      // Keep crop OCR optional. The user can type or skip a value if the crop
+      // is unreadable. Review and the image send gates are evaluated separately.
+      async function readField(
+        kind: ImageReplyKind,
+        field: "id_number" | "name"
+      ) {
+        const candidate = detections
+          .filter(({ label }) => label === field)
+          .sort((a, b) => b.score - a.score)[0]
+        const region = regions.find((item) =>
+          field === "id_number" ? item.idNumber : item.holderName
+        )
+        const box = candidate?.box ?? region?.box
+        if (!box) return
+        const crop = insideImage(
+          canvas,
+          box.x,
+          box.y,
+          box.x + box.width,
+          box.y + box.height,
+          3
+        )
+        for (const turn of crop.height > crop.width ? [1, 3] : [0, 2]) {
+          const view = scanVariant(canvas, turn, crop)
+          const lines = await recognize(
+            view.input,
+            view.toOriginal,
+            kind === "Name" ? PSM.SINGLE_BLOCK : PSM.SINGLE_LINE
+          )
+          for (const line of lines) {
+            if (line.some(({ confidence }) => confidence < 60)) continue
+            const text = line.map(({ text }) => text).join(" ")
+            const candidate =
+              kind === "PAN"
+                ? text.match(/\b[A-Z]{5}\s*\d{4}\s*[A-Z]\b/i)?.[0]
+                : kind === "Aadhaar"
+                  ? text.match(/(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)/)?.[0]
+                  : text.replace(/^(?:name|नाम)\s*[:：/]\s*/iu, "")
+            const value = candidate && normalizeImageReplyValue(kind, candidate)
+            if (value) return value
+          }
+        }
+      }
+      try {
+        replySuggestions[documentKind] = await readField(
+          documentKind,
+          "id_number"
+        )
+        await Promise.race([local.reinitialize("eng+hin"), failed, workerError])
+        replySuggestions.Name = await readField("Name", "name")
+      } catch {
+        // A crop can fail independently of the earlier successful safety scan.
+      }
+    }
     observe?.({
+      final: regions,
       words: passes.flat(2),
       existing,
       model,
@@ -392,25 +761,92 @@ export async function scanImage(
       timings: fieldScan.timings,
     })
     const protectedBoxes = regions.map(({ box }) => box)
-    const types: Record<string, number> = {}
-    for (const { kind } of regions) types[kind] = (types[kind] ?? 0) + 1
+    const types: Record<string, number> =
+      supportedId || modelId ? countIdFields(regions) : {}
+    if (!supportedId && !modelId)
+      for (const { kind } of regions) types[kind] = (types[kind] ?? 0) + 1
+    const verifiedPortrait = regions.some(
+      ({ kind, sources }) =>
+        kind === "FACE" &&
+        sources?.includes("face") &&
+        sources.includes("field model")
+    )
+    const parentNameLocated = regions.some(
+      ({ kind, sources }) => kind === "FATHER_NAME" && sources?.includes("ocr")
+    )
+    const unverified = documentText.unverified.map(({ box, ...rest }) => ({
+      ...rest,
+      box: insideImage(
+        canvas,
+        box.x,
+        box.y,
+        box.x + box.width,
+        box.y + box.height,
+        Math.max(2, Math.ceil(Math.min(box.width, box.height) * 0.24))
+      ),
+    }))
+    const required = requiredDocumentFields(document, documentText, regions)
+    const unresolvedKinds = unverified
+      .filter(({ box }) => !protectedBoxes.some((mask) => covers(mask, box)))
+      .map(({ kind }) => kind)
+    for (const field of [
+      "balance",
+      "ifsc",
+      "financial",
+      "ticketPhone",
+      "otp",
+    ] as const) {
+      if (
+        reviewedRegionKinds[field].some((kind) =>
+          unresolvedKinds.includes(kind)
+        )
+      )
+        required.push(field)
+    }
+    if (documentKind === "PAN" && !parentNameLocated) required.push("father")
+    if (
+      documentKind === "Aadhaar" &&
+      !regions.some(({ kind }) => kind === "HINDI_NAME")
+    )
+      required.push("hindiName")
+    if (recognized && !document && !verifiedPortrait) required.push("face")
+    const requiredFields = [
+      ...new Set([
+        ...missingIdFields(
+          regions,
+          recognized && !document,
+          first.isPan ||
+            rotated.isPan ||
+            (modelId && detections.some(({ label }) => label === "father_name"))
+        ),
+        ...required,
+      ]),
+    ]
     return {
       name: file.name,
       canvas,
       boxes: protectedBoxes,
       protectedBoxes,
       types,
-      uncertain: first.uncertain || rotated.uncertain || usedIssueStrip,
+      uncertain:
+        first.uncertain ||
+        rotated.uncertain ||
+        usedIssueStrip ||
+        Boolean(broadFace),
       isId: recognized,
-      requiredFields: missingIdFields(
-        regions,
-        recognized,
-        first.isPan ||
-          rotated.isPan ||
-          (modelId && detections.some(({ label }) => label === "father_name"))
+      requiredFields,
+      reviewTargets: reviewAreas(requiredFields, [...regions, ...unverified]),
+      mustCoverFields: requiredFields.filter(
+        (field) =>
+          reviewedRegionKinds[field].some((kind) =>
+            documentText.hasValue.has(kind)
+          ) ||
+          (field === "mrz" && documentText.present.has("PASSPORT"))
       ),
       mode: privacy.mode,
       quality,
+      documentKind,
+      replySuggestions,
     }
   } finally {
     window.clearTimeout(timer)
@@ -448,11 +884,20 @@ export async function exportMaskedImage(
 ) {
   if (
     image.quality.level === "retake" ||
-    !boxes.length ||
-    unresolvedIdFields(image.requiredFields, boxes, review).length ||
-    !image.protectedBoxes.every((required) =>
-      boxes.some((box) => covers(box, required))
-    )
+    !keepsProtectedAreasCovered(
+      boxes,
+      image.protectedBoxes,
+      image.canvas.width,
+      image.canvas.height
+    ) ||
+    unresolvedIdFields(
+      image.requiredFields,
+      boxes,
+      review,
+      image.protectedBoxes,
+      image.reviewTargets,
+      image.mustCoverFields
+    ).length
   )
     throw new Error(
       "Keep every detected sensitive area covered before sending."

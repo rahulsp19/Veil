@@ -22,6 +22,7 @@ function findFaces(
       const margin = Math.ceil(Math.max(width, height) * 0.28)
       return {
         kind: "FACE",
+        sources: ["face" as const],
         box: {
           x: offsetX + originX - margin,
           y: offsetY + originY - margin,
@@ -104,6 +105,7 @@ export async function findImageVisuals(
       throw new Error("A QR code could not be located safely.")
     found.push({
       kind: "QR",
+      sources: ["qr"],
       box: { x, y, width: right - x, height: bottom - y },
     })
     // Blank this code in the detector's private copy so it can find other codes.

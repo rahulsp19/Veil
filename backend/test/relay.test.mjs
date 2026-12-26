@@ -57,3 +57,43 @@ test("server Responses relay sends image content parts and rejects unapproved pa
   ]) assert.equal((await send(messages)).status, 400);
   assert.equal(observations.length, 1);
 });
+
+test("server Gemini relay streams a masked message through Chat Completions", async (t) => {
+  const requests = [];
+  const client = {
+    chat: {
+      completions: {
+        async *create(input) {
+          requests.push(input);
+          yield { choices: [{ delta: { content: "[EMAIL_1]" } }] };
+          yield { choices: [{ delta: {}, finish_reason: "stop" }] };
+        },
+      },
+    },
+  };
+  const app = express();
+  app.use("/api", createApi({ client, model: "gemini-fixture", provider: "gemini" }));
+  const server = await new Promise((resolve) => {
+    const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
+  });
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messages: [{ role: "user", content: "Email: [EMAIL_1]" }],
+    }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '{"delta":"[EMAIL_1]"}\n{"done":true}\n');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, "gemini-fixture");
+  assert.equal(requests[0].stream, true);
+  assert.deepEqual(requests[0].messages.at(-1), {
+    role: "user",
+    content: "Email: [EMAIL_1]",
+  });
+});

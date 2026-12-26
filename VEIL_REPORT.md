@@ -8,7 +8,7 @@ This report describes the current working tree of Veil, version 0.0.1. It uses t
 | --- | --- | --- |
 | Frontend | **Working** | React and React DOM 19.3.1, TypeScript 6.0.3, Vite 8.4.5 and its React plugin 6.4.0. Tailwind CSS and its Vite plugin are 4.3.5. UI dependencies include Base UI 1.10.0, shadcn 4.24.1, Phosphor 2.1.10, Geist 5.3.1 and Motion 12.43.0. |
 | Backend | **Working** | JavaScript ES modules on Node.js. The verified local runtime was Node.js 24.19.0. Express 5.3.0 and the OpenAI JavaScript SDK 7.80.0 run the relay. |
-| Browser analysis | **Partial** | PDF.js 6.5.438, Wink NLP 2.4.0 and its English Lite Web model 1.8.1, Tesseract.js and its core 7.0.0, English and Hindi data packages 1.0.0, MediaPipe Tasks Vision 0.10.21 with a bundled BlazeFace short-range model, jsQR 1.4.0 and ONNX Runtime Web 1.31.1 with the bundled Aadhaar/PAN field detector. Coverage limits are in sections 5 and 6. |
+| Browser analysis | **Partial** | PDF.js 6.5.438, Wink NLP 2.4.0 and its English Lite Web model 1.8.1, Tesseract.js and its core 7.0.0, English and Hindi data packages 1.0.0, MediaPipe Tasks Vision 0.10.21 with a bundled BlazeFace short-range model, jsQR 1.4.0 and ONNX Runtime Web 1.31.1 with the bundled Aadhaar/PAN field detector and a fictional-ticket QR and barcode detector. Coverage limits are in sections 5 and 6. |
 | Local hosting | **Working** | [Vite configuration](frontend/vite.config.ts) binds the dev app to `127.0.0.1:4317` and forwards `/api` to `127.0.0.1:4318`. [Express startup](backend/src/start.mjs) binds to loopback with port 4318 by default. The frontend build emits static assets under `frontend/dist/`. |
 | Production hosting | **Not built** | No production deployment configuration or verified public instance was found in the project. The Express process serves the API. A production host would need to serve the frontend and route its same-origin API requests to the backend. |
 
@@ -39,16 +39,16 @@ This report describes the current working tree of Veil, version 0.0.1. It uses t
 ### Text documents — Working within supported formats
 
 1. `useAttachmentDialog()` holds the file until approval. Skipping examples skips the illustrations, and the approval step still applies.
-2. `importFile()` calls `readAttachment()` in `attachments/attachment.ts`. `pdfText()` reads selectable text with a local PDF.js worker. TXT and Markdown use strict UTF-8 decoding. The limits are 10 MiB, 25 PDF pages and 16,000 text characters. Password-protected PDFs, pages without selectable text, and unreadable text fail.
+2. `importFile()` calls `readAttachment()` in `attachments/attachment.ts`. `pdfText()` reads selectable text with a local PDF.js worker. TXT and Markdown use strict UTF-8 decoding. The limits are 10 MiB, 25 PDF pages and 16,000 text characters. Password-protected PDFs, pages without selectable text, and unreadable text fail. PDF.js operator checks also reject explicit invisible-text modes before any attachment can be sent. Other ways of visually hiding PDF content were outside the tests.
 3. `prepareDraft()` masks the extracted text using the same conversation vault. `AttachmentReview.tsx` lets the user compare the local original with the outbound text and edit the extraction. `messageWithAttachment()` appends the masked text to the outbound message. The original file and filename are excluded from the payload built by this path.
 4. The reply follows the same stream and placeholder restoration as typed text.
 
 ### Images — Partial
 
 1. After the same file approval, `importFile()` calls `scanImage()` in `attachments/imageMasking.ts` for PNG, JPEG or WebP. Scanning and review run locally. The current privacy mode is passed to text detection inside the image.
-2. `scanImage()` combines OCR regions from `locateImageText()` and `locateIssueDates()`, visual boxes from `findImageVisuals()` and padded Aadhaar/PAN boxes from `fieldModel.ts`. It uses Strict text rules for recognized IDs in every mode. `inspectImageQuality()` can require a retake even when Veil identifies no card. `ImageReview.tsx` shows editable boxes and asks reviewers to resolve missing required fields before confirming the preview.
+2. `scanImage()` combines OCR regions from `locateImageText()` and `locateIssueDates()`, visual boxes from `findImageVisuals()` and padded Aadhaar/PAN boxes from `fieldModel.ts`. It uses Strict image-text rules for recognized IDs in every mode. Ticket OCR, a local ticket-code ONNX model, jsQR and barcode pixel checks cover train, boarding and event tickets. Document-specific OCR also looks for structured identity, statement, receipt and authentication fields. `inspectImageQuality()` can require a retake even when Veil identifies no card. `ImageReview.tsx` shows editable boxes and asks reviewers to resolve missing fields before confirming the preview. Known field locations must be fully covered, an unrelated box cannot resolve a requirement, and changing a box resets confirmation.
 3. The user confirms the entire preview. `exportMaskedImage()` paints the boxes into a fresh JPEG, calls `stripJpegMetadata()` in `imageBytes.ts`, and passes the JPEG to `send()`. A live vision-capable model is required. The local demo cannot send images.
-4. Only the new JPEG and the masked caption or default prompt go to the relay or custom endpoint. Image OCR is used for positioning, and creates no restoration mapping. Only placeholders in the text caption or reply can restore.
+4. The relay or custom endpoint receives the new JPEG with the masked caption or default prompt. For recognized PAN or Aadhaar images, local crop OCR can suggest the document number and holder name for the user to edit or skip. Confirmed values enter the in-memory chat vault only on send. The request carries their placeholders. The browser restores matching tags in the reply and ordinary Copy. The exported JPEG stays permanently redacted.
 
 ## 4. Backend and endpoints
 
@@ -58,7 +58,7 @@ This report describes the current working tree of Veil, version 0.0.1. It uses t
 | --- | --- | --- |
 | `GET /api/status` | **Working** | No request body or upstream call. Reports the server-configured provider's readiness and model label. Readiness checks for a configured client and does not validate the credential with a live call. |
 | `POST /api/connections/test` | **Working** | Up to 4 KB JSON with built-in provider ID, model ID and user key. Sends a fixed probe through that provider's Chat Completions API and returns success or a sanitized error. Does not save the key. The custom provider tests directly in the browser. |
-| `POST /api/chat` | **Working** for the tested relay, **Partial** for live provider coverage | Up to 3,200 KB JSON. Accepts a masked message list, optional built-in provider/model/key and one optional inline JPEG on the latest user message. Separately limits combined text to 256 KiB. It checks inline JPEG format, dimensions and metadata markers. It cannot verify that pixels were correctly redacted. Server-configured OpenAI uses Responses with `store: false`. Built-in user-key providers use Chat Completions. The relay returns newline-delimited JSON deltas and a terminal status. Request data is handled in process memory and forwarded to the chosen provider. |
+| `POST /api/chat` | **Working** for the tested relay, **Partial** for live provider coverage | Up to 3,200 KB JSON. Accepts a masked message list, optional built-in provider/model/key and one optional inline JPEG on the latest user message. Separately limits combined text to 256 KiB. It checks inline JPEG format, dimensions and metadata markers. It cannot verify that pixels were correctly redacted. Server-configured OpenAI uses Responses with `store: false`. Server-configured Gemini and built-in user-key providers use Chat Completions. The relay returns newline-delimited JSON deltas and a terminal status. Request data is handled in process memory and forwarded to the chosen provider. |
 
 The Vite server separately serves English and Hindi OCR assets. Those are static GETs, not chat endpoints. The custom OpenAI-compatible path bypasses Express and sends its credentials and masked payload to the endpoint selected in Settings.
 
@@ -67,15 +67,16 @@ The Vite server separately serves English and Hindi OCR assets. Those are static
 | Data type | Status | Method and limits |
 | --- | --- | --- |
 | Aadhaar | **Partial** | Text uses a labeled field or an Indian 12-digit pattern, without requiring a checksum. Images join OCR words on each line, accept spaced or hyphenated shapes and some OCR lookalikes, and use Verhoeff only as an uncertainty signal. Illegible, badly split or missed text can still require manual correction. |
-| PAN and IFSC | **Partial** | Labeled fields and format patterns. These checks do not verify identity, bank ownership or authenticity. |
-| Passport, certificate, folio and employee IDs | **Partial** | Labeled text fields. Image scans use those rules on OCR, with specific shape checks for whether a PAN or passport number satisfies the ID review gate. There is no general international ID verifier. |
+| PAN and IFSC | **Partial** | Labeled fields and format patterns. Statement OCR can recognize an IFSC shape when its label is unreadable. These checks do not verify identity, bank ownership or authenticity. |
+| Passport, certificate, folio and employee IDs | **Partial** | Labeled text fields, including full-width separators. Image scans use structured OCR and field review. Passport review includes machine-readable lines and portrait coverage. There is no general international ID verifier. |
 | Account numbers, IBAN and card numbers | **Partial** | Labeled fields for accounts and IBAN. Unlabeled card-like runs use a Luhn check. There is no account ownership, IBAN checksum or banking lookup. |
-| Money and shares | **Partial** | Labeled fields such as balance and net pay, certificate and share labels. Free-form amounts are not generally classified. |
+| Money and shares | **Partial** | Labeled fields such as balance and net pay, certificate and share labels. Bank statement OCR also recognizes certain currency-prefixed values when their labels are unreadable. Free-form amounts outside that context are not generally classified. |
 | Secrets | **Partial** | Common labeled credentials, selected token prefixes, JWT-shaped strings and private-key blocks. Unknown formats and unlabeled credentials can be missed. |
 | Email and phone | **Partial** | Email pattern plus labels. Unlabeled phone recognition targets Indian mobile formats. Labels can catch other lengths and formats, but there is no international phone parser. |
-| Names | **Partial** | Text combines labels, Wink's English proper-noun analysis, introduction patterns, context and a small seed list. OCR adds limited Hindi name and label handling for identified cards. Lowercase unknown names can be missed, and organizations can be over-masked. |
+| Names | **Partial** | Text combines labels, Wink's English proper-noun analysis, introduction patterns, context and a small seed list. Text rules cover labelled Hindi names and common introductions. OCR adds limited local-script name and label handling for identified cards. Lowercase unknown names can be missed, and organizations can be over-masked. |
 | Addresses, birth dates, other dates and gender | **Partial** | Balanced enables labeled addresses and birth dates, a limited street-address pattern, and supported dates near birth cues. Strict adds other recognized dates and gender. OCR uses Strict on recognized IDs and adds selected Hindi labels and issue-date layout checks. |
 | Faces and QR | **Partial** | MediaPipe face bounding boxes and jsQR detections. No recognition of the represented person, and missed, tiny, occluded or distorted regions still need review. |
+| Booking references and ticket codes | **Partial** | Text covers supported PNR, booking and admission labels. Ticket OCR finds contextual name and contact fields. A ticket-code ONNX model proposes QR and barcode boxes, and local image checks refine them. Unfamiliar or illegible layouts can require review. |
 | Manual masking | **Working** | Exact-text rules in the current draft or document, plus editable solid boxes for images. Text match corrections are limited by `canCorrect()`. Identifiers, financial types and secrets cannot be excluded through it. |
 
 ## 6. Image masking
@@ -84,7 +85,7 @@ The Vite server separately serves English and Hindi OCR assets. Those are static
 | --- | --- | --- |
 | Local OCR | **Partial** | `scanImage()` decodes with `createImageBitmap()`, flattens transparency onto white and caps the longest side at 1,800 pixels. The allowed file types are PNG, JPEG and WebP, up to 10 MiB. Tesseract runs in a local WASM worker with self-hosted data. The first pass uses English and Hindi. Recovery uses English with larger grayscale, contrast-enhanced and quarter-turn variants. OCR boxes are mapped to the original canvas using inverse transforms. |
 | Local field detector | **Partial** | `fieldModel.ts` stretches the decoded image to 640×640, converts RGB pixels to float CHW scaled to 0–1 and runs ONNX Runtime Web on local CPU/WASM. `fieldBoxes.ts` accepts winning class probabilities at 0.45, maps the normalized boxes back to the review canvas, pads them by 5% per edge with a 2px minimum and clips them to the frame. Its boxes are added to the OCR and visual masks. A model failure blocks sending. [Model notice](frontend/public/licenses/veil-id-model/NOTICE.md) |
-| Confidence and review gates | **Working in tested cases** | `inspectImageQuality()` checks native dimensions, edge sharpness, contrast, highlights and reliable OCR words. Clear and caution cases require review and confirmation. A retake blocks sending and JPEG export, including for an image with no recognized ID. These heuristics cannot guarantee image readability. |
+| Confidence and review gates | **Working in tested cases** | `inspectImageQuality()` checks native dimensions, edge sharpness, contrast, highlights and reliable OCR words. Clear and caution cases require review and confirmation. A retake blocks sending and JPEG export, including for an image with no recognized ID. Known field locations must stay covered. An unresolved field with a detected value cannot be marked absent. When a location is unknown, the user must confirm a newly drawn or adjusted box. The exporter independently checks box bounds and coverage. |
 | Face and QR processing | **Partial** | `findImageVisuals()` runs BlazeFace at a 0.5 detection threshold and pads face boxes. It tries overlapping image crops if the full frame yields no faces. jsQR locates codes by corners and clears found codes in a scratch buffer so it can check for further codes, up to 16 iterations. |
 | Preview and export | **Working** | `ImageReview.tsx` supports pointer drag, box selection, numeric edits, removal and explicit confirmation. `renderMaskedImage()` paints opaque black pixels at canvas resolution. `exportMaskedImage()` makes a new JPEG at quality 0.85, strips JPEG APP/comment metadata and limits the export to 2 MiB. Closing the review while encoding prevents a send. |
 
@@ -105,14 +106,15 @@ Any mode opens review for attachments or uncertain text. All recognized IDs use 
 | Drafts and original attachments | **Working** as local processing | React state in the tab. Text extraction is in memory. An unsent image holds a decoded canvas, filename, boxes and counts. OCR results are transient and the OCR worker terminates after the scan. Removing or sending the attachment clears the draft image reference. |
 | Text restoration vault | **Working** | A separate `Map` per chat. Values are hidden by default in the privacy UI. The browser reads the mapping to render matching tags. It does not put the vault in the model request. |
 | Optional saved chats | **Working** | Off by default. When enabled, browser localStorage stores sanitized turns and the privacy mode. The serializer scans text again with Strict and all known values, preserves placeholders, uses generic attachment names, and omits the vault, drafts, images, manual rules and unfinished replies. Old-format snapshots are removed and rewritten after the name model loads. Turning History off removes the saved collection. [Snapshot rules](frontend/src/privacy/savedHistory.ts) |
-| User-entered keys | **Working** | `modelConnections.ts` keeps ordinary keys in browser sessionStorage and remembered keys in localStorage, both as JSON. Session storage survives reload in the current tab. Remove in Settings deletes the stored connection. Built-in credentials are sent to the local relay and onward as provider authentication. Custom credentials are sent directly to the selected endpoint. |
-| Server key and provider retention | **Partial** | Server configuration supplies the optional OpenAI key to process memory. The project does not implement provider-side deletion, server account storage or encrypted browser vaults. Provider data handling depends on the endpoint and provider policy. |
+| User-entered keys | **Working** | `modelConnections.ts` keeps ordinary keys in browser sessionStorage and remembered keys in localStorage, both as JSON. Remembered keys are unencrypted. Session storage survives reload in the current tab. Remove in Settings deletes the stored connection. Built-in credentials are sent to the local relay and onward as provider authentication. Custom credentials are sent directly to the selected endpoint. |
+| Server key and provider retention | **Partial** | Server configuration supplies the optional Gemini or OpenAI key to process memory. Gemini takes precedence when both are configured. The project does not implement provider-side deletion, server account storage or encrypted browser vaults. Provider data handling depends on the endpoint and provider policy. |
 
 ## 9. AI models and demo
 
 | Option | Status | Actual route |
 | --- | --- | --- |
 | Local demo | **Working** | `demoReply()` returns deterministic examples on-device. It demonstrates text restoration and has no model call or image support. |
+| Server-configured Gemini | **Partial** | The Chat Completions route is covered by a mock relay test. The default model ID in the code is `gemini-3.1-flash-lite`. These audit runs did not use live credentials. |
 | Server-configured OpenAI | **Partial** | The Responses route is implemented and was tested end to end against a mock provider. The default model ID is `gpt-5-mini` if server configuration does not supply a model. Live credential and model access were outside this audit. |
 | User-key OpenAI, Gemini, Groq and Claude | **Partial** | Settings provides provider-specific key and model fields and a Test action. The relay routes the selected model to its configured Chat Completions URL. The client does not discover model capabilities or verify vision support before sending. A live call requires real provider configuration. |
 | Other OpenAI-compatible | **Partial** | Direct browser request with a custom endpoint, CORS support and a compatible stream format. Loopback can use HTTP. Image acceptance depends on the endpoint and selected model. |
@@ -121,22 +123,42 @@ Any mode opens review for attachments or uncertain text. All recognized IDs use 
 
 | Check | Status | Result |
 | --- | --- | --- |
-| Frontend Node tests | **Working** | 19 passed. Coverage includes mode-independent ID rules, missing-field review, text modes, history sanitization, placeholder streaming, JPEG stripping, bilingual name and address regions, printed notices, issue dates, field-box decoding and image quality. [Frontend tests](frontend/test/) |
-| Detection benchmark | **Partial** | On 14 synthetic examples, there were 10 true positives, one false positive and one false negative, yielding an exact-span F1 of 90.9%. An organization was treated as a person, and a lowercase unfamiliar name was missed. The model added about 0.14 ms per short fixture in the latest run. The sample is too small to estimate real-world accuracy. |
-| Backend Node tests | **Working** | 2 passed. They check JPEG validation and rejection of unapproved inputs, and a mocked Responses stream with image content. [Relay tests](backend/test/relay.test.mjs) |
-| Frontend build | **Working** | The TypeScript and Vite build passed. Vite warns about the deferred English name model chunk, which is about 1.06 MB gzipped. |
-| Live-provider, mobile and cross-browser validation | **Partial** | The relay tests use a mock provider. The supplied-image check uses local headless Chrome. Broader device coverage and live credentials were outside this audit. |
+| Frontend unit tests | **Working** | 32 passed. Coverage includes local OCR, field and box validation, placeholder restoration, saved history, masked exports and JPEG metadata stripping. |
+| Backend unit tests | **Working** | 3 passed. Coverage includes JPEG validation and the mocked OpenAI Responses and server-configured Gemini relay paths. |
+| Build and lint | **Working** | Frontend TypeScript and Vite build and lint passed. Vite still warns about large chunks, including the deferred name model. |
+| Browser regressions | **Working in tested cases** | The PAN restoration and follow-up regression passed, as did five ticket-review scenarios. |
+| Live providers and other devices | **Partial** | The latest audit used fictional fixtures, headless Chrome and a loopback mock. Live provider retention, real portraits and broader browser/device coverage were outside the audit. |
 
-Run `npm test` separately in `frontend/` and `backend/`. The browser image check used local assets and a loopback test server with uploads blocked. The report contains no source image, OCR transcript or personal field values.
+Run `npm test` in both `frontend/` and `backend/`. Run `npm run lint` and `npm run build` in `frontend/`.
+
+### Latest fictional audit
+
+| Measure | Previous result | Latest result |
+| --- | ---: | ---: |
+| Automatic text coverage, 300 prompts across three modes | 1,528/1,740 | 1,740/1,740 |
+| Typed sends with an original at the mock provider | 8/45 | 0/45 |
+| Document sends with an original at the mock provider | 8/54 | 0/52 |
+| Image fields fully covered automatically | 1,051/1,303 (80.7%) | 1,070/1,303 (82.1%) |
+| Exportable image previews with an incomplete field | 15/87 | 0/74 |
+| Bank statement fields fully covered automatically | 48/72 (66.7%) | 56/72 (77.8%) |
+| Exportable bank statements with an incomplete field | 5/12 | 0/12 |
+
+Of the 92 document fixtures, 52 could be sent and 40 were blocked, including two with explicit invisible-text operators. Booking references were masked in saved history, including a migrated v2 snapshot. Masked Copy, Share and Download excluded a fictional email introduced by the mock after local rescanning. [Text, document and storage evidence](docs/evidence/privacy-audit/README.md)
+
+The 210-image batch measured automatic coverage and local export eligibility. All 15 previously incomplete cases were replayed through review. The exact JPEG received by the mock covered every annotated private field in all 15. One Aadhaar case needed explicit review of a local-script field even though its automatic boxes covered the annotation. A separate bank control rejected an unrelated or partial box, permitted full coverage after confirmation, and blocked again after the box was shrunk. [Image tables, browser checks and fictional examples](docs/evidence/image-send-gate/README.md)
+
+The automatic previews still missed or partly covered 233 annotated fields. Seventy images required retakes, including six bank statements. Another 66 required explicit field review. The 0/74 result is limited to this fictional corpus. A separate 14-example name test still missed one unlabeled lowercase name and measured exact-span F1 of 95.2%.
+
+The ticket detector evaluation is a separate synthetic experiment. Its held-out browser split covered 185/187 private fields, with two misses flagged for review. The earlier Parts A, B and C use different fixtures and denominators. [Ticket evaluation](docs/evidence/tickets/README.md)
 
 ## 11. Known problems and unfinished features
 
-- **Partial — Automatic detection.** The combined scanner still misses entire fields or their edges. Address and signature had the most misses in the held-out set. The existing review gate checks selected required fields and image quality. An incomplete box can satisfy that gate, and some categories such as address have no equivalent required-field check. The tilted handoff Aadhaar preview demonstrates this gap.
+- **Partial — Automatic detection.** The latest image audit found no incomplete mask among 74 eligible exports, but 233 annotated fields were incomplete across the automatic previews. A missing field with no reliable location still needs human review. The older handoff evidence shows historical failures on a different corpus.
 - **Partial — On-screen counts.** The privacy popover counts text mappings. Image boxes are counted separately in the attachment and turn UI. Overlapping boxes can inflate the image count relative to the number of unique private details.
-- **Partial — Reply actions.** Copy reply uses the restored text. Share and download use the model's returned text, which is expected to contain placeholders. The app does not run an independent privacy scan before those actions. The model can return sensitive text from outside the local mapping.
+- **Partial — Reply actions.** Ordinary Copy uses restored text. Masked Copy, Share and Download rescan returned text locally, keep existing placeholders, and suppress uncertain exports. The new-email mock regression passed. Unrecognized sensitive text can still escape detection.
 - **Partial — Model status.** Server readiness confirms a configured client. Live provider capabilities and image support depend on the selected model. Saved provider connections can still fail at request time.
 - **Partial — Remembered keys.** The UI warns that remembered keys are stored unencrypted in localStorage. The default uses sessionStorage. Saved chat mappings stay in tab memory.
-- **Not built — Scanned PDFs and reversible image masks.** PDFs must have selectable text. The image-export path burns boxes into JPEG pixels and creates no image restoration map.
+- **Not built — Scanned PDFs and reversible image pixels.** PDFs must have selectable text. Solid masks are permanent in the outgoing JPEG. The browser can restore separately confirmed PAN, Aadhaar and name values in a text reply.
 - **Not built — Accounts, sync and production operations.** The repository has no authentication, cloud chat history, public deployment configuration or production rate limiting. Reply votes are local turn state. Settings can link to an external feedback page when configured.
 
 ## 12. The Aadhaar bug
@@ -152,7 +174,7 @@ The original OCR trace for the first report is unavailable, so the exact initial
 | Issue date | **Partial** overall | Full-image OCR missed the small vertical printing. `locateIssueDates()` now checks labeled dates across OCR passes. A targeted scan beside a detected portrait can cover a narrow high-contrast text column when the date cannot be read. [Image scan](frontend/src/attachments/imageMasking.ts) · [Issue-date and text-column logic](frontend/src/attachments/imageRegions.ts) |
 | Printed instructions | **Partial** overall | OCR errors in individual notice lines could get classified as names. `findPrintedNotices()` groups recognized, aligned notice lines and suppresses overlapping name guesses. The Aadhaar number rule remains active. [Notice-region logic](frontend/src/attachments/imageRegions.ts) |
 
-## Part A fictional-card verification
+## Historical Part A fictional-card verification
 
 - **A1 — Partial.** Recognized IDs apply the same image-text rules in all modes. Missing ID number, holder name, birth date, portrait, QR code or PAN signature requires a manual box or an explicit absence confirmation. The low-resolution fixture escaped ID recognition in all three modes. Signatures without OCR text, synthetic portraits and other missed regions can still require manual coverage.
 - **A2 — Working.** All mode tests passed. Basic masks email and phone. Balanced adds addresses and birth dates. Strict retains other detected dates, gender and review on every send.
@@ -162,7 +184,7 @@ The original OCR trace for the first report is unavailable, so the exact initial
 
 The A4 audit compared 162 project and test files against two known source-image fingerprints and found no exact copies. Git history listed placeholder document illustrations and provider logos among the image and PDF paths checked. The audit did not attempt to identify altered copies embedded in unrelated screenshots. These results describe fictional cards.
 
-## Parts B and C verification
+## Historical Parts B and C verification
 
 ### Automatic coverage
 

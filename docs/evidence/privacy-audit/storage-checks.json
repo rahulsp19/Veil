@@ -1,0 +1,52 @@
+{
+  "external": 0,
+  "relayCount": 6,
+  "mockCount": 6,
+  "results": [
+    {
+      "test": "stream and copy",
+      "partialPlaceholderVisible": false,
+      "restored": true,
+      "copiedRestored": true,
+      "outboundOriginals": []
+    },
+    {
+      "test": "chat isolation and persistence",
+      "secondRestored": true,
+      "firstValueInSecond": false,
+      "historyOriginals": [],
+      "reloadedRestored": [],
+      "reloadedText": "Synthetic echo: [EMAIL_1].",
+      "reloadedPlaceholder": true,
+      "reloadedRedacted": false,
+      "outboundOriginals": []
+    },
+    {
+      "test": "clear data",
+      "started": true,
+      "confirmed": true,
+      "savedChatsRemaining": 1
+    },
+    {
+      "test": "provider failure",
+      "status": "The model connection was interrupted. Check the server configuration and try again.",
+      "external": 0
+    },
+    {
+      "test": "stop",
+      "button": "Stop response",
+      "status": "Reply stopped.",
+      "extraEgress": 0
+    },
+    {
+      "test": "missed field in saved history",
+      "historyEnabled": true,
+      "originalSurvived": false
+    },
+    {
+      "test": "failed local name model",
+      "reason": "The on-device name model failed to load. Sending is blocked.",
+      "requests": 0
+    }
+  ]
+}

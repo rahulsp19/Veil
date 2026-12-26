@@ -1,0 +1,20 @@
+{
+  "initial": {
+    "status": "Check balance before sending.",
+    "sendEnabled": false,
+    "confirmEnabled": false,
+    "existingBoxCanConfirm": false,
+    "absentAvailable": false
+  },
+  "partial": {
+    "canConfirm": false,
+    "sendEnabled": false
+  },
+  "edit": {
+    "relocked": true,
+    "requests": 0
+  },
+  "mockBalanceFullyCovered": true,
+  "requests": 1,
+  "external": 0
+}
