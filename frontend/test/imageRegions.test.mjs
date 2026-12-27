@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import {
   combineRegions,
+  keepsProtectedAreasCovered,
   locateImageText,
   locateIssueDates,
   locateIssueStrip,
@@ -20,6 +21,38 @@ const line = (text, y, confidence = 95) => {
     return entry
   })
 }
+
+test("missing-field review rejects unrelated and partial boxes until the area is covered", () => {
+  const area = { x: 60, y: 35, width: 38, height: 12 }
+  const detected = { x: 5, y: 5, width: 25, height: 12 }
+  const short = { ...area, width: 25 }
+  const covering = { ...area, width: 40 }
+  const targets = { balance: [area] }
+  const unresolved = (boxes, resolution) =>
+    unresolvedIdFields(
+      ["balance"],
+      boxes,
+      { balance: resolution },
+      [detected],
+      targets
+    )
+  assert.deepEqual(unresolved([detected], detected), ["balance"])
+  assert.deepEqual(unresolved([detected], "absent"), ["balance"])
+  assert.deepEqual(unresolved([detected, short], short), ["balance"])
+  assert.deepEqual(unresolved([detected, covering], covering), [])
+  assert.deepEqual(unresolved([detected], covering), ["balance"])
+  assert.equal(keepsProtectedAreasCovered([short], [area], 120, 80), false)
+  assert.equal(keepsProtectedAreasCovered([covering], [area], 120, 80), true)
+  assert.equal(
+    keepsProtectedAreasCovered(
+      [{ ...covering, width: Infinity }],
+      [area],
+      120,
+      80
+    ),
+    false
+  )
+})
 
 test("covers spaced, compact, hyphenated, repeated and uncertain OCR Aadhaar shapes", () => {
   const rows = [
@@ -72,7 +105,7 @@ test("masks bilingual ID fields in every mode", () => {
       combineRegions(
         locateImageText(rows, privacy(mode), emptyNameModel).regions
       ).map(({ kind }) => kind),
-      ["NAME", "DOB", "GENDER", "ADDRESS"]
+      ["HINDI_NAME", "DOB", "GENDER", "ADDRESS"]
     )
 })
 
@@ -158,7 +191,7 @@ test("recognized ID OCR handles uppercase bilingual names and postal lines", () 
     privacy("basic"),
     emptyNameModel
   ).regions.map(({ kind }) => kind)
-  assert.deepEqual(types, ["NAME", "ADDRESS"])
+  assert.deepEqual(types, ["HINDI_NAME", "ADDRESS"])
 })
 
 test("recognizes a labeled issue date or a date in the dedicated side scan", () => {

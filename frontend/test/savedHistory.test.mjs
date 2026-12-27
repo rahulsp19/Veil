@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import {
+  maskedReplyForExport,
   snapshotHistory,
   turnPlaceholders,
 } from "../src/privacy/savedHistory.ts"
@@ -57,4 +58,19 @@ test("reopened chat tags are reserved before allocating restoration values", () 
     detect
   )
   assert.equal(result.masked, "Name: [NAME_2]")
+})
+
+test("history masks a booking reference even if the original send missed it", () => {
+  const old = { ...state, turns: [{ ...state.turns[0], user: "PNR: 0044560701" }] }
+  assert.equal(snapshotHistory(old, detect).turns[0].user, "PNR: [REFERENCE_1]")
+})
+
+test("masked exports rescan new values, preserve placeholders and fail closed", () => {
+  const reply = "Email: [EMAIL_3].\nSend a copy to export-probe@example.test."
+  const exportReply = (detector) =>
+    maskedReplyForExport(reply, state.vault, state.privacy, detector)
+  assert.equal(exportReply(detect), "Email: [EMAIL_3].\nSend a copy to [EMAIL_1].")
+  assert.equal(exportReply(undefined), undefined)
+  assert.equal(exportReply(() => { throw Error("test model failure") }), undefined)
+  assert.equal(exportReply(() => ({ matches: [], uncertain: true })), "[TEXT_0]")
 })

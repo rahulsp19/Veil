@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "train": 312,
+    "validation": 24,
+    "test": 36
+  },
+  "epochs": 22,
+  "device": "cuda",
+  "seconds": 13.05,
+  "onnxBytes": 258546,
+  "onnxMaxAbsDelta": 2.86102294921875e-06,
+  "profiles": {
+    "qr": {
+      "threshold": 0.3,
+      "padding": 0.1,
+      "validation": {
+        "full": 22,
+        "count": 22,
+        "extra": 0,
+        "outside_fraction": 0.004998
+      },
+      "test": {
+        "full": 33,
+        "count": 33,
+        "extra": 0,
+        "outside_fraction": 0.004677
+      }
+    },
+    "barcode": {
+      "threshold": 0.3,
+      "padding": 0.1,
+      "validation": {
+        "full": 22,
+        "count": 22,
+        "extra": 0,
+        "outside_fraction": 0.00605
+      },
+      "test": {
+        "full": 32,
+        "count": 33,
+        "extra": 0,
+        "outside_fraction": 0.008866
+      }
+    }
+  }
+}

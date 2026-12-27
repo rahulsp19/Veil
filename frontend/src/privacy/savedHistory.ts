@@ -6,10 +6,27 @@ import {
   type Vault,
 } from "./privacy.ts"
 
+export function maskedReplyForExport(
+  reply: string,
+  vault: Vault,
+  privacy: MaskSettings,
+  detect: NameDetector | undefined
+) {
+  if (!detect) return undefined
+  try {
+    const settings = historyMaskSettings(privacy, vault, collectPlaceholders([reply]))
+    const result = mask(reply, vault, settings, detect, true)
+    return result.uncertain ? "[TEXT_0]" : result.masked
+  } catch {
+    return undefined
+  }
+}
+
 type HistoryTurn = {
   user: string
   answer: string
   attachment?: { name: string; text: string }
+  imageReferences?: string[]
   state: "pending" | "complete" | "stopped" | "failed"
   demo: boolean
   maskCount: number
@@ -22,6 +39,7 @@ export function turnPlaceholders(turns: readonly HistoryTurn[]) {
       turn.user,
       turn.answer,
       turn.attachment?.text ?? "",
+      ...(turn.imageReferences ?? []),
     ])
   )
 }

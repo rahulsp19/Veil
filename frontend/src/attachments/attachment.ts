@@ -12,7 +12,7 @@ export type Attachment = { name: string; text: string }
 class DocumentReadError extends Error {}
 
 async function pdfText(file: File) {
-  const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist")
+  const { getDocument, GlobalWorkerOptions, OPS } = await import("pdfjs-dist")
   GlobalWorkerOptions.workerSrc = workerUrl
   const task = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
@@ -55,6 +55,24 @@ async function pdfText(file: File) {
         throw new DocumentReadError(
           "One or more pages have no selectable text. Choose a text-based PDF or paste the relevant text."
         )
+      }
+      // PDF.js's plain text stream includes invisible OCR and hidden text.
+      // Block explicit non-painting text rather than mixing it into a prompt.
+      const operators = await page.getOperatorList()
+      let textMode = 0
+      const modes: number[] = []
+      for (const [index, op] of operators.fnArray.entries()) {
+        if (op === OPS.save) modes.push(textMode)
+        else if (op === OPS.restore) textMode = modes.pop() ?? 0
+        else if (op === OPS.setTextRenderingMode) textMode = operators.argsArray[index][0]
+        else if (
+          (textMode === 3 || textMode === 7) &&
+          (op === OPS.showText || op === OPS.showSpacedText)
+        ) {
+          throw new DocumentReadError(
+            "This PDF contains invisible text. Copy the visible passage into a text file to review it safely."
+          )
+        }
       }
       pages.push(text.trim())
       length += text.length + 2

@@ -10,12 +10,16 @@ const firstNames = new Set(
   )
 )
 const nonNames = new Set(
-  "i a the please hello hi hey dear birthday happy regards thanks thank monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december contact call ask tell send email phone team review draft note project god india delhi mumbai london paris gst pdf png jpeg pan ifsc aadhaar passport dob address name account example use password".split(
+  "i a the please hello hi hey dear birthday happy regards thanks thank monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december contact call ask tell send email phone team review draft note project route god india delhi mumbai london paris gst pdf png jpeg pan ifsc aadhaar passport dob address name account example use password".split(
     " "
   )
 )
 const personCue =
   /\b(?:dear|hello|hi|met|meet|call|contact|ask|tell|notify|email|remind|to|for|with|by|from|mr\.?|mrs\.?|ms\.?|dr\.?)\s*$/i
+const journeyCue =
+  /\b(?:route|depart(?:ure)?|arriv(?:al|e)|travel|train|flight|boarding)\b[^.!?\r\n]*$/i
+const organizationEnding =
+  /^(?:labs?|ltd|inc|llc|corp|university|department|clinic)$/i
 const selfIntroduction =
   /\b(?:my name is|i(?: am|'m|’m))\s+([\p{L}][\p{L}\p{M}'’-]+(?:\s+[\p{Lu}][\p{L}\p{M}'’-]+){0,2})/giu
 const nameWord = /^[\p{L}][\p{L}\p{M}'’-]*$/u
@@ -41,6 +45,10 @@ export function createNameDetector(): NameDetector {
     }
     const matches: Match[] = []
     let uncertain = false
+    const onlyName =
+      /^\s*\p{Lu}[\p{L}\p{M}'’-]*(?:[ \t]+\p{Lu}[\p{L}\p{M}'’-]*){0,2}\s*[.!?]?\s*$/u.test(
+        text
+      )
 
     function candidate(start: number, end: number, review: boolean) {
       if (matches.some((match) => match.end > start && match.start < end))
@@ -65,12 +73,13 @@ export function createNameDetector(): NameDetector {
       const word = values[i]
       const lower = word.toLowerCase()
       const known = firstNames.has(lower)
-      const context = personCue.test(
-        text.slice(Math.max(0, offsets[i] - 30), offsets[i])
-      )
+      const preceding = text.slice(Math.max(0, offsets[i] - 65), offsets[i])
+      const context = personCue.test(preceding) && !journeyCue.test(preceding)
       if (!nameWord.test(word) || word.length < 2 || nonNames.has(lower))
         continue
       if (!known && parts[i] !== "PROPN" && !(context && /^\p{Lu}/u.test(word)))
+        continue
+      if (!known && !onlyName && !context && parts[i + 1] !== "PROPN")
         continue
       let last = i
       while (last + 1 < values.length && last - i < 3) {
@@ -90,6 +99,13 @@ export function createNameDetector(): NameDetector {
       }
       const start = offsets[i]
       const end = offsets[last] + values[last].length
+      if (
+        !known &&
+        (journeyCue.test(preceding) || organizationEnding.test(values[last]))
+      ) {
+        i = last
+        continue
+      }
       candidate(start, end, !known)
       i = last
     }

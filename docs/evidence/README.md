@@ -1,5 +1,9 @@
 # Veil masking evidence
 
+The latest results are in the [image Send-gate audit](image-send-gate/README.md) and the [text, document and storage audit](privacy-audit/README.md). The [ticket model evaluation](tickets/README.md) is a separate fictional test set.
+
+## Historical Aadhaar and PAN evaluation
+
 All document results are on fictional cards. They do not estimate real-world accuracy. Automatic coverage requires the masks to cover every sampled point within the annotated field.
 
 - The combined pipeline fully covered **502/540 fields (93.0%)**. Address and signature coverage were each **24/36**.

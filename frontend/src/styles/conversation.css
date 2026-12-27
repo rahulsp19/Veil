@@ -242,6 +242,10 @@
   font-size: 16px;
   line-height: 1.65;
 }
+.messages .answer > :first-child { margin-top: 0; }
+.messages .answer > :last-child { margin-bottom: 0; }
+.messages .answer :is(ul, ol) { padding-inline-start: 1.5em; }
+.messages .answer pre { max-width: 100%; overflow: auto; }
 
 .chat-session-note {
   margin: 6px 0 0;

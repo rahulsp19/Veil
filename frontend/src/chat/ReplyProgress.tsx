@@ -28,6 +28,8 @@ const names: Record<string, string> = {
   ISSUE_DATE: "issue date",
   FACE: "face",
   QR: "QR code",
+  BARCODE: "barcode",
+  REFERENCE: "booking reference",
   DATE: "date",
   GENDER: "gender entry",
   AMOUNT: "amount",

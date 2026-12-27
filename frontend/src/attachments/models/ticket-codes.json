@@ -1,0 +1,10 @@
+{
+  "qr": {
+    "threshold": 0.3,
+    "padding": 0.1
+  },
+  "barcode": {
+    "threshold": 0.3,
+    "padding": 0.1
+  }
+}

@@ -11,13 +11,13 @@ import {
 
 export function ReplyActions({
   visibleReply,
-  maskedReply,
+  prepareMaskedReply,
   onInspect,
   feedback,
   onFeedback,
 }: {
   visibleReply: string
-  maskedReply: string
+  prepareMaskedReply: () => string | undefined
   onInspect: () => void
   feedback?: "up" | "down"
   onFeedback: (value: "up" | "down" | undefined) => void
@@ -35,7 +35,15 @@ export function ReplyActions({
     }
   }
 
+  function safeReply() {
+    const text = prepareMaskedReply()
+    if (text === undefined) setStatus("Could not mask the reply for export. Try again.")
+    return text
+  }
+
   async function share() {
+    const maskedReply = safeReply()
+    if (maskedReply === undefined) return
     if (!navigator.share) {
       await copy(maskedReply, "Masked reply copied for sharing.")
       return
@@ -50,6 +58,8 @@ export function ReplyActions({
   }
 
   function download() {
+    const maskedReply = safeReply()
+    if (maskedReply === undefined) return
     const url = URL.createObjectURL(
       new Blob([maskedReply], { type: "text/plain;charset=utf-8" })
     )
@@ -112,7 +122,8 @@ export function ReplyActions({
               type="button"
               onClick={() => {
                 menu.current?.hidePopover()
-                void copy(maskedReply, "Copied masked reply.")
+                const reply = safeReply()
+                if (reply !== undefined) void copy(reply, "Copied masked reply.")
               }}
             >
               <FilesIcon />

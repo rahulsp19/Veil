@@ -45,7 +45,7 @@ npm ci
 
 Run `npm start` from `backend`. In Veil, open **Settings → AI Models** to enter a key and model ID for Gemini, OpenAI, Groq, Claude or another OpenAI-compatible endpoint. Test the connection, save it, then pick it in **Settings → Chats → Default AI Model**. Keys stay in this tab’s browser session unless you choose **Remember on this device**. Gemini, OpenAI, Groq and Claude use the local relay. A custom base URL is contacted directly by the browser and must allow Veil's origin through CORS.
 
-For a server-configured OpenAI connection, copy `.env.example` to `.env` inside `backend` and set `OPENAI_API_KEY` and optionally `OPENAI_MODEL`. Use **Model connection** in the composer's model menu to check it.
+For a server-configured model, copy `.env.example` to `.env` inside `backend`. Set `GEMINI_API_KEY` for Gemini or `OPENAI_API_KEY` for OpenAI. Gemini takes precedence when both keys are set. Set `GEMINI_MODEL` or `OPENAI_MODEL` to override the corresponding default. Restart the backend after changing the file.
 
 The API listens on [http://127.0.0.1:4318](http://127.0.0.1:4318). Vite forwards `/api` there during development and preview. If you change the backend port, update the proxy target in `frontend/vite.config.ts`. A separate static deployment needs its web server to route `/api` to the backend.
 

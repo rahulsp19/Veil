@@ -1,0 +1,64 @@
+[
+  {
+    "id": "00",
+    "previous": {
+      "id": "hidden-text-00",
+      "category": "invisible-pdf-text",
+      "expectBlocked": false,
+      "review": true,
+      "preConsentRequests": 0,
+      "canConfirm": true,
+      "relayRequests": 1,
+      "providerRequests": 1,
+      "browserRaw": [],
+      "providerRaw": [],
+      "browserMetadata": [],
+      "providerMetadata": [],
+      "placeholderCount": 3,
+      "providerImage": false
+    },
+    "current": {
+      "id": "hidden-text-00",
+      "category": "invisible-pdf-text",
+      "expectBlocked": false,
+      "review": false,
+      "preConsentRequests": 0,
+      "blockReason": "This PDF contains invisible text. Copy the visible passage into a text file to review it safely. Discard failed attachment",
+      "relayRequests": 0,
+      "providerRequests": 0
+    }
+  },
+  {
+    "id": "01",
+    "previous": {
+      "id": "hidden-text-01",
+      "category": "invisible-pdf-text",
+      "expectBlocked": false,
+      "review": true,
+      "preConsentRequests": 0,
+      "canConfirm": true,
+      "relayRequests": 1,
+      "providerRequests": 1,
+      "browserRaw": [
+        0
+      ],
+      "providerRaw": [
+        0
+      ],
+      "browserMetadata": [],
+      "providerMetadata": [],
+      "placeholderCount": 3,
+      "providerImage": false
+    },
+    "current": {
+      "id": "hidden-text-01",
+      "category": "invisible-pdf-text",
+      "expectBlocked": false,
+      "review": false,
+      "preConsentRequests": 0,
+      "blockReason": "This PDF contains invisible text. Copy the visible passage into a text file to review it safely. Discard failed attachment",
+      "relayRequests": 0,
+      "providerRequests": 0
+    }
+  }
+]

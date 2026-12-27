@@ -1,0 +1,395 @@
+{
+  "before": {
+    "images": 210,
+    "full": 1051,
+    "total": 1303,
+    "complete": 125,
+    "publicPaint": 7.7,
+    "exportable": 87,
+    "needsReview": 53,
+    "incompleteButEligible": [
+      "aadhaar-07",
+      "aadhaar-19",
+      "aadhaar-21",
+      "boarding-19",
+      "receipt-03",
+      "receipt-09",
+      "receipt-15",
+      "screenshot-03",
+      "screenshot-15",
+      "screenshot-21",
+      "statement-03",
+      "statement-07",
+      "statement-09",
+      "statement-13",
+      "statement-15"
+    ],
+    "retake": 70,
+    "errors": []
+  },
+  "after": {
+    "images": 210,
+    "full": 1070,
+    "total": 1303,
+    "complete": 140,
+    "publicPaint": 7.2,
+    "exportable": 74,
+    "needsReview": 66,
+    "incompleteButEligible": [],
+    "retake": 70,
+    "errors": []
+  },
+  "bankBefore": {
+    "images": 18,
+    "full": 48,
+    "total": 72,
+    "complete": 7,
+    "publicPaint": 13.6,
+    "exportable": 12,
+    "needsReview": 0,
+    "incompleteButEligible": [
+      "statement-03",
+      "statement-07",
+      "statement-09",
+      "statement-13",
+      "statement-15"
+    ],
+    "retake": 6,
+    "errors": []
+  },
+  "bankAfter": {
+    "images": 18,
+    "full": 56,
+    "total": 72,
+    "complete": 12,
+    "publicPaint": 8.9,
+    "exportable": 12,
+    "needsReview": 0,
+    "incompleteButEligible": [],
+    "retake": 6,
+    "errors": []
+  },
+  "targetBefore": {
+    "images": 15,
+    "full": 60,
+    "total": 77,
+    "complete": 0,
+    "publicPaint": 6.9,
+    "exportable": 15,
+    "needsReview": 0,
+    "incompleteButEligible": [
+      "aadhaar-07",
+      "aadhaar-19",
+      "aadhaar-21",
+      "boarding-19",
+      "receipt-03",
+      "receipt-09",
+      "receipt-15",
+      "screenshot-03",
+      "screenshot-15",
+      "screenshot-21",
+      "statement-03",
+      "statement-07",
+      "statement-09",
+      "statement-13",
+      "statement-15"
+    ],
+    "retake": 0,
+    "errors": []
+  },
+  "targetAfter": {
+    "images": 15,
+    "full": 77,
+    "total": 77,
+    "complete": 15,
+    "publicPaint": 1.1,
+    "exportable": 14,
+    "needsReview": 1,
+    "incompleteButEligible": [],
+    "retake": 0,
+    "errors": []
+  },
+  "checks": [
+    {
+      "id": "aadhaar-07",
+      "type": "aadhaar",
+      "oldMiss": [
+        "hindi_name"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "aadhaar-19",
+      "type": "aadhaar",
+      "oldMiss": [
+        "face"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "aadhaar-21",
+      "type": "aadhaar",
+      "oldMiss": [
+        "face"
+      ],
+      "newMiss": [],
+      "required": [
+        "hindiName"
+      ],
+      "originallyEligible": true,
+      "nowEligible": false,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [
+        "hindiName"
+      ],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "boarding-19",
+      "type": "boarding",
+      "oldMiss": [
+        "name",
+        "barcode"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "receipt-03",
+      "type": "receipt",
+      "oldMiss": [
+        "address"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "receipt-09",
+      "type": "receipt",
+      "oldMiss": [
+        "address"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "receipt-15",
+      "type": "receipt",
+      "oldMiss": [
+        "address"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "screenshot-03",
+      "type": "screenshot",
+      "oldMiss": [
+        "phone"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "screenshot-15",
+      "type": "screenshot",
+      "oldMiss": [
+        "phone"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "screenshot-21",
+      "type": "screenshot",
+      "oldMiss": [
+        "phone"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "statement-03",
+      "type": "statement",
+      "oldMiss": [
+        "amount"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "statement-07",
+      "type": "statement",
+      "oldMiss": [
+        "ifsc"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "statement-09",
+      "type": "statement",
+      "oldMiss": [
+        "amount"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "statement-13",
+      "type": "statement",
+      "oldMiss": [
+        "ifsc",
+        "amount"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    },
+    {
+      "id": "statement-15",
+      "type": "statement",
+      "oldMiss": [
+        "amount"
+      ],
+      "newMiss": [],
+      "required": [],
+      "originallyEligible": true,
+      "nowEligible": true,
+      "beforeConfirmationRequests": 0,
+      "mockJpegs": 1,
+      "mockMiss": [],
+      "rawValuesInMockText": [],
+      "manuallyCovered": [],
+      "initialSendDisabled": true
+    }
+  ],
+  "bankGate": {
+    "initial": {
+      "status": "Check balance before sending.",
+      "sendEnabled": false,
+      "confirmEnabled": false,
+      "existingBoxCanConfirm": false,
+      "absentAvailable": false
+    },
+    "partial": {
+      "canConfirm": false,
+      "sendEnabled": false
+    },
+    "edit": {
+      "relocked": true,
+      "requests": 0
+    },
+    "mockBalanceFullyCovered": true,
+    "requests": 1,
+    "external": 0
+  }
+}

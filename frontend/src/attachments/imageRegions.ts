@@ -8,30 +8,103 @@ export type Region = {
   box: Box
   idNumber?: boolean
   holderName?: boolean
+  sources?: BoxSource[]
+  anchored?: boolean
 }
+export type BoxSource =
+  | "ocr"
+  | "name model"
+  | "field model"
+  | "ticket model"
+  | "face"
+  | "qr"
+  | "barcode geometry"
 
 const idDocument =
   /government\s+of\s+india|unique\s+identification\s+authority|aadhaar|आधार|भारत\s+सरकार|\bpan\s+(?:card|number)\b|permanent\s+account\s+number|income\s+tax\s+department|\b[A-Z]{5}\d{4}[A-Z]\b/iu
 export const idReviewFields = {
   id: "ID number",
   name: "cardholder name",
+  hindiName: "name printed in the local script",
   dob: "date of birth",
   face: "portrait or face",
   qr: "QR code",
   signature: "signature",
+  father: "parent's name",
+  address: "address",
+  gender: "gender",
+  issued: "issue date",
+  expiry: "expiry date",
+  mrz: "machine-readable passport lines",
+  financial: "account number or payment details",
+  ifsc: "bank routing code",
+  balance: "balance",
+  payment: "payment reference",
+  secret: "password, code or API key",
+  otp: "one-time code",
+  passenger: "passenger or attendee name",
+  reference: "booking or ticket reference",
+  ticketEmail: "contact email",
+  ticketPhone: "contact phone number",
+  barcode: "barcode",
 } as const
 export type IdReviewField = keyof typeof idReviewFields
 export type IdReview = Partial<Record<IdReviewField, Box | "absent">>
+export type IdReviewTargets = Partial<Record<IdReviewField, Box[]>>
+
+export function canConfirmField(
+  box: Box,
+  boxes: Box[],
+  protectedBoxes: Box[],
+  targets: Box[]
+) {
+  if (!boxes.includes(box) || protectedBoxes.includes(box)) return false
+  if (!targets.length) return true
+  return (
+    targets.some((target) => covers(box, target)) &&
+    targets.every((target) => boxes.some((mask) => covers(mask, target)))
+  )
+}
 
 export function unresolvedIdFields(
   fields: IdReviewField[],
   boxes: Box[],
-  review: IdReview
+  review: IdReview,
+  protectedBoxes: Box[] = [],
+  targets: IdReviewTargets = {},
+  mustCover: IdReviewField[] = []
 ) {
   return fields.filter((field) => {
     const marked = review[field]
-    return marked !== "absent" && (!marked || !boxes.includes(marked))
+    const areas = targets[field] ?? []
+    if (marked === "absent")
+      return mustCover.includes(field) || areas.length > 0
+    return !marked || !canConfirmField(marked, boxes, protectedBoxes, areas)
   })
+}
+
+export function keepsProtectedAreasCovered(
+  boxes: Box[],
+  protectedBoxes: Box[],
+  width: number,
+  height: number
+) {
+  return (
+    boxes.length > 0 &&
+    boxes.every(
+      (box) =>
+        [box.x, box.y, box.width, box.height].every(Number.isFinite) &&
+        box.x >= 0 &&
+        box.y >= 0 &&
+        box.width >= 1 &&
+        box.height >= 1 &&
+        box.x + box.width <= width &&
+        box.y + box.height <= height
+    ) &&
+    protectedBoxes.every((required) =>
+      boxes.some((box) => covers(box, required))
+    )
+  )
 }
 
 export function missingIdFields(
@@ -249,7 +322,9 @@ export function locateImageText(
       kind: string,
       start: number,
       end: number,
-      idNumber = false
+      idNumber = false,
+      source: BoxSource = "ocr",
+      anchored = false
     ) {
       const boxes = words.filter((word) => word.start < end && word.end > start)
       if (!boxes.length) return
@@ -263,8 +338,15 @@ export function locateImageText(
       }
       const holderName =
         kind === "NAME" &&
-        /^\s*(?:(?:full\s+)?name\s*[:=]|नाम\s*[:：])/iu.test(row)
-      regions.push({ kind, box, idNumber, holderName })
+        /^\s*(?:(?:full\s+)?name\s*[:=：]|नाम\s*[:：])/iu.test(row)
+      regions.push({
+        kind,
+        box,
+        idNumber,
+        holderName,
+        sources: [source],
+        anchored,
+      })
     }
     for (const match of row.matchAll(aadhaarShape)) {
       // Correct for likely OCR substitutions by covering the original pixels.
@@ -285,7 +367,7 @@ export function locateImageText(
       const field = label[1]
       const kind =
         field === "नाम"
-          ? "NAME"
+          ? "HINDI_NAME"
           : field === "पता"
             ? "ADDRESS"
             : field.startsWith("जन्म")
@@ -297,21 +379,51 @@ export function locateImageText(
         row.length
       )
     }
-    // Aadhaar fronts often list the Hindi name on its own line directly
-    // above the Latin-script name, without a label.
+    // Aadhaar fronts can list an unlabelled local-script name on either
+    // side of the Latin-script name. Use the identity rows as anchors.
     const hindiName =
       /^(?:SAMPLE\s+)?([\p{Script=Devanagari}\p{M}]+(?:\s+[\p{Script=Devanagari}\p{M}]+){1,3})\s*$/u.exec(
         row
       )
-    if (
-      isId &&
-      hindiName &&
-      /^[A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){1,3}\s*$/u.test(
-        page[index + 1] ?? ""
-      )
-    ) {
-      const start = row.indexOf(hindiName[1])
-      region("NAME", start, start + hindiName[1].length)
+    const next = page[index + 1] ?? ""
+    const beforeLatinName =
+      /^[A-Z][\p{L}'’-]+(?:\s+[A-Z][\p{L}'’-]+){1,3}\s*$/u.test(next)
+    if (isId && hindiName) {
+      const current = rowBounds[index]
+      const near = (i: number) => {
+        const box = rowBounds[i]
+        const size = Math.max(box.height, current.height)
+        return (
+          Math.abs(box.x - current.x) <= size * 2 &&
+          Math.abs(box.y - current.y) <= size * 6
+        )
+      }
+      const afterLatinName =
+        page.some(
+          (line, i) =>
+            rowBounds[i].y < current.y &&
+            near(i) &&
+            /^[^\p{L}]*(?:n?ame|full name)[ .:：=]+[A-Z][\p{L}'’-]+/iu.test(
+              line
+            )
+        ) &&
+        page.some(
+          (line, i) =>
+            rowBounds[i].y > current.y &&
+            near(i) &&
+            /\b(?:date\s+of\s+(?:birth|birt)|dob)\b/i.test(line)
+        )
+      if (beforeLatinName || afterLatinName) {
+        const start = row.indexOf(hindiName[1])
+        region(
+          "HINDI_NAME",
+          start,
+          start + hindiName[1].length,
+          false,
+          "ocr",
+          true
+        )
+      }
     }
     if (
       isId &&
@@ -368,7 +480,8 @@ export function locateImageText(
         range.start,
         range.end,
         (kind === "PAN" && /^[A-Z]{5}\d{4}[A-Z]$/i.test(value)) ||
-          (kind === "PASSPORT" && /^[A-Z]\d{7}$/i.test(value))
+          (kind === "PASSPORT" && /^[A-Z]\d{7}$/i.test(value)),
+        range.nameModel ? "name model" : "ocr"
       )
     }
   }
@@ -409,6 +522,13 @@ export function combineRegions(regions: Region[]) {
       existing.box = union([existing.box, region.box])
       existing.idNumber ||= region.idNumber
       existing.holderName ||= region.holderName
+      existing.anchored ||= region.anchored
+      existing.sources = [
+        ...new Set([
+          ...(existing.sources ?? ["ocr"]),
+          ...(region.sources ?? ["ocr"]),
+        ]),
+      ]
     }
   }
   return groups
