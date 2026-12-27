@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">Veil</title>
+  <desc id="desc">A mint Veil mark and a document with an email replaced by a placeholder on a dark green background.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2="1">
+      <stop stop-color="#14211a"/>
+      <stop offset="1" stop-color="#101512"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".78" cy=".46" r=".73">
+      <stop stop-color="#214d3a" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#101512" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x2="0" y2="1">
+      <stop stop-color="#24372c"/>
+      <stop offset="1" stop-color="#18251e"/>
+    </linearGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="1" fill="#a9ebc7" opacity=".14"/>
+    </pattern>
+    <clipPath id="frame">
+      <rect x="1" y="1" width="1198" height="318" rx="32"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="320" fill="url(#back)"/>
+    <rect width="1200" height="320" fill="url(#glow)"/>
+    <path d="M631 0h569v320H631z" fill="url(#dots)"/>
+    <path d="M630 40v240m-24-252h594m-594 264h594" stroke="#82b79b" stroke-opacity=".11"/>
+    <circle cx="916" cy="162" r="135" fill="none" stroke="#83c8a4" opacity=".18"/>
+    <circle cx="916" cy="162" r="159" fill="none" stroke="#83c8a4" opacity=".12"/>
+    <circle cx="1067" cy="112" r="3" fill="#a9ebc7" opacity=".65"/>
+    <circle cx="773" cy="228" r="3" fill="#a9ebc7" opacity=".65"/>
+    <g transform="translate(70 64) scale(.67)">
+      <path fill="#398f70" d="M40 39 57 7h20L52 54z"/>
+      <path fill="#b7edce" d="M3 7h22l15 29 12 22-6 10H34z"/>
+    </g>
+    <g font-family="Inter, system-ui, Segoe UI, sans-serif">
+      <text x="68" y="177" fill="#f2faf5" font-size="79" font-weight="700" letter-spacing="-5">Veil</text>
+      <text x="72" y="224" fill="#c4dacd" font-size="28" font-weight="500">Browser-side masking for AI chat</text>
+      <text x="73" y="263" fill="#91ad9d" font-size="19">Text, documents and images</text>
+    </g>
+    <g transform="translate(721 60)">
+      <rect x="27" y="16" width="330" height="195" rx="20" transform="rotate(-9 192 114)" fill="#102218" stroke="#466d58"/>
+      <rect width="369" height="202" rx="20" fill="url(#card)" stroke="#658b75"/>
+      <path d="M22 49h325" stroke="#3e5a4a"/>
+      <g fill="#8fb5a0">
+        <circle cx="26" cy="25" r="3"/>
+        <circle cx="37" cy="25" r="3" opacity=".66"/>
+        <circle cx="48" cy="25" r="3" opacity=".44"/>
+      </g>
+      <text x="69" y="30" fill="#d6e9dc" font-family="Inter, system-ui, Segoe UI, sans-serif" font-size="15" font-weight="600">Masked preview</text>
+      <rect x="23" y="73" width="182" height="7" rx="3.5" fill="#466051"/>
+      <rect x="23" y="150" width="256" height="7" rx="3.5" fill="#4b6857"/>
+      <rect x="23" y="169" width="193" height="7" rx="3.5" fill="#344d40"/>
+      <rect x="23" y="100" width="148" height="31" rx="8" fill="#315642" stroke="#69977c"/>
+      <text x="34" y="121" fill="#bbf2d0" font-family="Consolas, Menlo, monospace" font-size="16" font-weight="600">[EMAIL_1]</text>
+      <g transform="translate(318 21)" fill="none" stroke="#a4e6c1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 0 17 3v6c0 5-4 8-8 10-4-2-8-5-8-10V3z"/>
+        <path d="m5.4 9 2.6 2.7L13 6.5"/>
+      </g>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1198" height="318" rx="32" fill="none" stroke="#3f5a4a" stroke-width="2"/>
+</svg>

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 272" role="img" aria-labelledby="title desc">
+  <title id="title">Veil's masking and restoration flow</title>
+  <desc id="desc">The browser detects and replaces a fictional email. The relay and model handle its placeholder, and the browser restores the value in the reply.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="m1 1 6 4-6 4" fill="none" stroke="#a6d8bb" stroke-width="1.5" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1158" height="270" rx="25" fill="#121b15" stroke="#39604a" stroke-width="2"/>
+  <g font-family="Inter, system-ui, Segoe UI, sans-serif">
+    <g fill="#1a2b22" stroke="#456955">
+      <rect x="27" y="28" width="333" height="180" rx="15"/>
+      <rect x="413" y="28" width="334" height="180" rx="15" fill="#202922"/>
+      <rect x="800" y="28" width="333" height="180" rx="15"/>
+    </g>
+    <g fill="none" stroke="#a6d8bb" stroke-width="2" marker-end="url(#arrow)"><path d="M368 120h36"/><path d="M755 120h36"/></g>
+    <g fill="#a4d4b8" font-size="14" font-weight="700" letter-spacing="1.6">
+      <text x="49" y="59">IN YOUR BROWSER</text>
+      <text x="435" y="59">RELAY AND MODEL</text>
+      <text x="822" y="59">BACK IN YOUR BROWSER</text>
+    </g>
+    <g fill="#eff8f1" font-size="24" font-weight="700">
+      <text x="49" y="95">Scan and review</text>
+      <text x="435" y="95">Send masked content</text>
+      <text x="822" y="95">Restore the reply</text>
+    </g>
+    <g fill="#bdd0c4" font-size="16">
+      <text x="49" y="126">Veil finds details on the device.</text>
+      <text x="435" y="126">The model works with placeholders.</text>
+      <text x="822" y="126">Known tags resolve on your device.</text>
+    </g>
+    <g fill="#101e16" stroke="#41654f">
+      <rect x="49" y="148" width="247" height="38" rx="8"/>
+      <rect x="435" y="148" width="144" height="38" rx="8"/>
+      <rect x="822" y="148" width="247" height="38" rx="8"/>
+    </g>
+    <g font-family="Consolas, Menlo, monospace" font-size="16" fill="#bee9cc">
+      <text x="62" y="173">sam@example.test</text>
+      <text x="449" y="173">[EMAIL_1]</text>
+      <text x="835" y="173">sam@example.test</text>
+    </g>
+    <text x="580" y="244" text-anchor="middle" fill="#a6bdb0" font-size="16">Image uploads use a new JPEG with solid redactions. Restoration mappings stay on the device.</text>
+  </g>
+</svg>

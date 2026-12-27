@@ -1,30 +1,44 @@
-# Veil
+<p align="center">
+  <img src="docs/readme/veil-banner.svg" width="1200" alt="Veil, browser-side masking for AI chat with text, documents and images">
+</p>
 
-Veil is a browser-based chat app that replaces detected personal details with placeholders before sending a message. You can review the masked text and restore values locally in replies. The frontend also includes a local demo for trying the interface without an API key.
+<p align="center">
+  <a href="#quick-start">Quick start</a>
+  · <a href="#see-veil-in-action">Screenshots</a>
+  · <a href="#how-masking-works">How it works</a>
+  · <a href="#fictional-test-results">Test results</a>
+  · <a href="VEIL_REPORT.md">Implementation report</a>
+</p>
 
-## Project structure
+Veil scans what you type or attach, replaces detected personal details with placeholders, and lets you inspect the result before sending. When the model returns a known placeholder, Veil restores its value in your browser. **Local demo** works without an API key.
 
-```text
-frontend/
-  src/
-    attachments/    File guide and browser-side extraction
-    chat/           Composer, reply actions, and chat scrolling
-    privacy/        Masking rules and privacy popover
-    styles/         Workspace and conversation styles
-  public/           Veil logo and sample document illustrations
-backend/
-  src/              Express routes and OpenAI streaming relay
-  .env.example      Backend configuration template
-training/           Detector training scripts and recorded metrics
-handoff/            Model card and fictional test samples
-docs/evidence/      Training evidence and masking evaluation results
-```
+## See Veil in action
 
-[Implementation report](VEIL_REPORT.md) · [Evidence and coverage limits](docs/evidence/README.md)
+![Veil showing a restored fictional reminder and the masked message sent to the mock model](docs/readme/chat-restoration.png)
 
-## Run the frontend
+The chat shows the restored reply. **View masking** shows the placeholders used in the exchange.
 
-Use Node.js 24 or newer. From the project root:
+| Privacy controls | Document preview |
+| :--- | :--- |
+| [![Privacy popover showing a detected email hidden by default](docs/readme/draft-privacy.png)](docs/readme/draft-privacy.png) | [![Document review showing the masked text and an Original tab](docs/readme/document-review.png)](docs/readme/document-review.png) |
+| Inspect detected fields, change the privacy mode, or manually mask a missed detail. | Compare extracted text with the masked version and edit it before sending. |
+
+<details>
+<summary><strong>Image review and the Send gate</strong></summary>
+
+![Veil’s image review with Send disabled pending a fictional bank balance check](docs/readme/image-send-gate.png)
+
+Review or add solid boxes before sending. A known uncovered area keeps **Send masked image** disabled. Editing a confirmed box requires another check. [Fictional bank statements before and after masking](docs/evidence/image-send-gate/bank-before-after.png)
+
+</details>
+
+All examples use fictional data. The screenshots use a local mock model.
+
+## Quick start
+
+Use **Node.js 24+** and npm. Run each block in a separate terminal from the repository root.
+
+**Frontend**
 
 ```sh
 cd frontend
@@ -32,32 +46,61 @@ npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:4317](http://127.0.0.1:4317). Try a sample prompt to see the masking preview and local demo reply. Run `npm run lint` to check the frontend and `npm run build` to build it. Use `npm run preview` to preview the build at [http://127.0.0.1:4173](http://127.0.0.1:4173).
-
-## Connect a model
-
-In a separate terminal, from the project root:
+**Backend**
 
 ```sh
 cd backend
 npm ci
+npm start
 ```
 
-Run `npm start` from `backend`. In Veil, open **Settings → AI Models** to enter a key and model ID for Gemini, OpenAI, Groq, Claude or another OpenAI-compatible endpoint. Test the connection, save it, then pick it in **Settings → Chats → Default AI Model**. Keys stay in this tab’s browser session unless you choose **Remember on this device**. Gemini, OpenAI, Groq and Claude use the local relay. A custom base URL is contacted directly by the browser and must allow Veil's origin through CORS.
+Open [Veil at localhost:4317](http://127.0.0.1:4317/). Vite proxies API requests to the [local relay on port 4318](http://127.0.0.1:4318/api/status). Select **Local demo** from the model menu to try text masking without a key.
 
-For a server-configured model, copy `.env.example` to `.env` inside `backend`. Set `GEMINI_API_KEY` for Gemini or `OPENAI_API_KEY` for OpenAI. Gemini takes precedence when both keys are set. Set `GEMINI_MODEL` or `OPENAI_MODEL` to override the corresponding default. Restart the backend after changing the file.
+<details>
+<summary><strong>Connect an AI provider</strong></summary>
 
-The API listens on [http://127.0.0.1:4318](http://127.0.0.1:4318). Vite forwards `/api` there during development and preview. If you change the backend port, update the proxy target in `frontend/vite.config.ts`. A separate static deployment needs its web server to route `/api` to the backend.
+- In **Settings → AI Models**, add a key and model ID for Gemini, OpenAI, Groq, Claude, or an OpenAI-compatible endpoint. Select the saved connection from the composer’s model menu or **Settings → Chats**.
+- To configure the relay, copy `backend/.env.example` to `backend/.env`, then set `GEMINI_API_KEY` or `OPENAI_API_KEY`. Gemini takes precedence if both are set. Use `GEMINI_MODEL` or `OPENAI_MODEL` to override the default, then restart the backend.
+- Saving a key in Settings uses browser session storage by default. **Remember on this device** stores it unencrypted in local storage. A custom OpenAI-compatible endpoint receives requests directly from the browser and must allow Veil’s origin through CORS.
+- Sending images requires a vision-capable model.
 
-## Masking and backend flow
+</details>
 
-1. **Scan on the device.** The browser extracts text from text-based PDF, TXT and Markdown files. It scans the draft with local rules and the bundled English Wink model. Basic masks supported identifiers, financial details, secrets, email addresses and phone numbers. Balanced adds names, addresses and birth dates. Strict adds gender and other detected dates and requires review before every send. A pending or failed scan blocks sending. Uncertain findings require review.
-2. **Redact images on the device.** PNG, JPEG and WebP images use locally served Tesseract English and Hindi OCR assets. Recognized IDs use Strict image-text rules in all modes. Veil checks enlarged and rotated versions for ID numbers and masks Aadhaar-shaped numbers even when a checksum fails. It scans locally for faces and QR codes. When required ID fields are missing, the user assigns a box or confirms that the field is absent. Detected sensitive areas must stay covered. Confirmation exports a new raster JPEG with metadata removed. Image sending requires a vision-capable model. Original file data and OCR stay in the browser. The bundled face model is [Google MediaPipe BlazeFace Short Range](https://github.com/google-ai-edge/mediapipe/tree/master/mediapipe/tasks/web/vision).
-3. **Send the reviewed result.** Express receives the masked text and, for an image message, the redacted JPEG only. Earlier complete turns are rescanned before being included as context. Turns with uncertain historical text are omitted and previous images are not retransmitted. The relay validates the JPEG envelope, uses the selected provider’s image input format, and never logs keys or message bodies. The server-configured OpenAI path uses Responses image parts. Provider keys saved in Settings use the built-in Chat Completions routes, and a custom OpenAI-compatible endpoint still uses direct browser requests.
-4. **Stream and restore locally.** The relay streams newline-delimited JSON. Veil buffers partial placeholders and restores complete, known tags using the current chat’s local mapping. Mappings are separate per chat and hidden in Privacy until revealed. Chat History saves sanitized turns with placeholders. The restoration mapping, drafts and images stay in memory.
+## How masking works
 
-The name model is English and uses a small name seed plus contextual rules. Unknown names, handwriting, other scripts and nontext content can be missed. Basic intentionally leaves names, email addresses and phone numbers outside automatic masking. Review the masked output or mark additional sections before sending.
+![Flow diagram showing detection and review in the browser, a placeholder sent to the model, and restoration back in the browser](docs/readme/masking-flow.svg)
 
-Run npm test in both frontend and backend for the synthetic detector, placeholder, image-format and relay checks. The frontend test reports exact-span precision/recall counts, F1, false matches, misses and warm scan timing.
+| Mode | What Veil checks |
+| :--- | :--- |
+| **Basic** | Supported identifiers, booking references, financial details, secrets, email addresses and phone numbers |
+| **Balanced** · default | Basic plus names, addresses and dates of birth |
+| **Strict** | Balanced plus gender and other detected dates. Every send opens review. |
 
-Set `VITE_FEEDBACK_URL` in the frontend environment before building to enable the Feedback tab.
+- **Text and documents.** Veil processes text-based PDFs, TXT and Markdown locally. Unreadable or scan-only PDFs and PDFs with explicit invisible-text content are blocked.
+- **Images.** The browser uses Tesseract OCR and local detectors for PNG, JPEG and WebP. It paints solid redactions into a new JPEG and strips metadata before sending. Confirmed PAN, Aadhaar and name values can be sent as placeholders for use in the text reply.
+- **History.** Restoration mappings are kept in memory per chat. Opt-in Chat History rescans and saves masked turns on the device. Masked Copy, Share and Download also rescan returned text.
+
+**Review the preview.** Detection can miss unfamiliar layouts, hard-to-read fields, or names without enough context. [Detection limits and provider behavior](VEIL_REPORT.md)
+
+## Fictional test results
+
+| Check | Latest result |
+| :--- | ---: |
+| Typed messages exposing an original to the mock | **0 / 45** |
+| Sent documents exposing an original to the mock | **0 / 52** |
+| Previously incomplete image exports verified with the mock | **15 / 15 fully covered** |
+| Exportable previews with an incomplete annotated field | **0 / 74** |
+| Image fields fully covered automatically, across 210 images | **1,070 / 1,303** |
+
+The image batch still needed manual review or retakes on other fixtures. These tests measure the fictional corpus. [Full image results](docs/evidence/image-send-gate/README.md) · [Text and document audit](docs/evidence/privacy-audit/README.md) · [Ticket detector evaluation](docs/evidence/tickets/README.md)
+
+## Project map
+
+| Path | Role |
+| :--- | :--- |
+| [`frontend/`](frontend/) | React, TypeScript and Vite UI, local scanning, review and restoration |
+| [`backend/`](backend/) | Express relay for supported providers and streaming replies |
+| [`training/`](training/) and [`handoff/`](handoff/) | Detector training, model documentation and fictional fixture samples |
+| [`docs/evidence/`](docs/evidence/) | Audit methods, per-case results and verified exports |
+
+Run `npm test` in both `frontend/` and `backend/`. Run `npm run lint` and `npm run build` in `frontend/`. Set `VITE_FEEDBACK_URL` before building to enable the optional Feedback tab.
